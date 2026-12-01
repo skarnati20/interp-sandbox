@@ -275,8 +275,12 @@ def main():
 
     import pandas as pd
     df = pd.DataFrame(results)
-    print(df.groupby(["depth", "condition"]).agg(n=("success", "size"), success=("success", "mean"),
-                                                 patched=("patched", "mean")).round(3))
+    df.to_parquet(out_dir / "results.parquet", index=False)
+    summ = df.groupby(["depth", "condition"]).agg(
+        n=("success", "size"), success=("success", "mean"), patched=("patched", "mean"),
+        fixed=("fixed", "mean")).round(3).reset_index()
+    summ.to_csv(out_dir / "summary.csv", index=False)
+    print(summ.to_string(index=False))
 
 
 if __name__ == "__main__":
