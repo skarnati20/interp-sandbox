@@ -30,7 +30,7 @@ import torch
 
 from src.activations import ActivationExtractor
 from src.benchmark.textcraft import TextCraftBenchmark, TextCraftActionParser
-from src.benchmark.textcraft.gold import build_gold_plan, replan_next_action, verify_plan
+from src.benchmark.textcraft.gold import build_gold_plan, GoldPlanner, replan_next_action, verify_plan
 
 
 # ----------------------------------------------------------------------------- helpers
@@ -45,28 +45,29 @@ def norm_cmd(text: str) -> str:
     return p.action_type
 
 
-def is_divergent(action: str, obs_text: str, remaining_gold: Counter) -> tuple[bool, str | None]:
+def remaining_work(bench, task, inventory: dict) -> float:
+    """Planner workload left from `inventory`: #crafts + total quantity still to `get`. inf if unplannable."""
+    try:
+        plan = GoldPlanner(bench.crafting_tree, set(task.info["recipes"])).plan(task.info["goal_item_id"], inventory)
+    except Exception:
+        return float("inf")
+    w = 0
+    for a in plan:
+        k = norm_cmd(a)
+        w += int(k.split(" ", 2)[1]) if k.startswith("get ") else 1
+    return w
+
+
+def is_divergent(obs_text: str, work_before: float, work_after: float) -> bool:
     """
-    Environment-based divergence rule. An action is divergent if
-      - the environment rejected it (could not find / invalid / not enough items), or
-      - it succeeded but is not one of the still-remaining gold actions (wrong/redundant work), or
-      - it is a no-progress command (inventory / think).
-    Gold actions are matched order-insensitively as a multiset. Returns (divergent, matched_gold_key).
+    A turn is divergent unless it made progress: the environment accepted it AND the planner's
+    remaining workload strictly decreased. Covers rejected commands, inventory/think, redundant
+    gets and wrong crafts, without requiring the model to follow the gold ORDER.
     """
     low = obs_text.lower()
     if low.startswith("could not") or "invalid command" in low:
-        return True, None
-    key = norm_cmd(action)
-    # gold `get`s are batched; accept any get of a needed raw item with count <= remaining need
-    if key.startswith("get "):
-        _, cnt, name = key.split(" ", 2)
-        for g in list(remaining_gold):
-            if g.startswith("get ") and g.split(" ", 2)[2] == name and remaining_gold[g] > 0:
-                return False, g
-        return True, None
-    if remaining_gold.get(key, 0) > 0:
-        return False, key
-    return True, None
+        return True
+    return not (work_after < work_before)
 
 
 def build_prompt(task, obs_text):
@@ -148,32 +149,38 @@ def run_episode(bench, task, patcher, cond, alpha, max_steps, other_donor=None, 
       replan      donor = layer-L pre_gen of the SAME history + hint naming the re-planned correct action
       other_task  donor = pre_gen from a hinted context of a different task (control)
       random      Gaussian noise, norm-matched to the replan donor (control)
-      positional  donor = pre_gen of gold-trace turn n_matched (older, weaker variant)
-    Patching happens only at the first divergent turn; afterwards the model runs unpatched.
+      positional  donor = pre_gen of gold-trace turn (#progress turns so far)  (older, weaker variant)
+    Patching happens at EVERY divergent turn until the step budget runs out or the task is solved.
+    A turn is divergent if it makes no progress (see is_divergent). The patched regeneration is
+    accepted whether or not it makes progress; there is one patch attempt per turn.
     """
     plan = build_gold_plan(bench, task)
     gold_turns = gold_messages(bench, task, plan) if cond == "positional" else None
-    remaining = Counter(norm_cmd(a) for a in plan)
 
     obs = bench.reset(task)
     msgs = build_prompt(task, obs.observation_text)
-    n_matched, div_turn, patched, patch_info = 0, None, False, {}
+    n_progress, n_div, n_patched, n_fixed, first_div = 0, 0, 0, 0, None
+    events = []
     for step in range(max_steps):
-        saved = (Counter(bench.inventory), bench.is_completed)
+        inv_before = Counter(bench.inventory)
+        done_before = bench.is_completed
+        w0 = remaining_work(bench, task, dict(inv_before))
         action = patcher.generate(msgs, None)
         obs_try = bench.step(action)
-        div, match = is_divergent(action, obs_try.observation_text, remaining)
-        if div and div_turn is None:
-            div_turn = step
-            if cond != "none":
-                bench.inventory, bench.is_completed = Counter(saved[0]), saved[1]
-                correct = replan_next_action(bench, task, dict(saved[0]))
-                patch_info = {"unpatched_action": action, "correct_action": correct}
+        w1 = 0 if bench.is_completed else remaining_work(bench, task, dict(bench.inventory))
+        div = is_divergent(obs_try.observation_text, w0, w1)
+        if div:
+            n_div += 1
+            if first_div is None:
+                first_div = step
+            if cond != "none" and not obs_try.is_done:
+                bench.inventory, bench.is_completed = Counter(inv_before), done_before
+                correct = replan_next_action(bench, task, dict(inv_before))
                 donor = None
                 if cond == "replan" and correct:
                     donor = patcher.pre_gen(hinted_messages(msgs, correct))
                 elif cond == "positional":
-                    donor = patcher.pre_gen(gold_turns[min(n_matched, len(gold_turns) - 1)][0])
+                    donor = patcher.pre_gen(gold_turns[min(n_progress, len(gold_turns) - 1)][0])
                 elif cond == "other_task" and other_donor is not None:
                     donor = other_donor
                 elif cond == "random" and correct:
@@ -181,15 +188,20 @@ def run_episode(bench, task, patcher, cond, alpha, max_steps, other_donor=None, 
                     v = torch.from_numpy(rng.standard_normal(ref.shape).astype(np.float32))
                     donor = v / v.norm() * ref.norm()
                 if donor is not None:
-                    action = patcher.generate(msgs, donor, alpha)
-                    patched = True
-                    patch_info["patched_action"] = action
-                    patch_info["fixed"] = bool(correct) and norm_cmd(action) == norm_cmd(correct)
-                obs_try = bench.step(action)
-                div, match = is_divergent(action, obs_try.observation_text, remaining)
-        if match is not None and remaining.get(match, 0) > 0:
-            remaining[match] -= 1
-            n_matched += 1
+                    new_action = patcher.generate(msgs, donor, alpha)
+                    n_patched += 1
+                else:
+                    new_action = action
+                obs_try = bench.step(new_action)
+                w1 = 0 if bench.is_completed else remaining_work(bench, task, dict(bench.inventory))
+                still_div = is_divergent(obs_try.observation_text, w0, w1)
+                if donor is not None:
+                    n_fixed += int(not still_div)
+                    events.append({"turn": step, "unpatched": action, "correct": correct, "patched": new_action,
+                                   "made_progress": not still_div, "exact": bool(correct) and norm_cmd(new_action) == norm_cmd(correct)})
+                action, div = new_action, still_div
+        if not div:
+            n_progress += 1
         if verbose:
             print(f"      step {step} div={div} act={action.splitlines()[0][:60]!r}")
         obs = obs_try
@@ -199,8 +211,10 @@ def run_episode(bench, task, patcher, cond, alpha, max_steps, other_donor=None, 
             {"role": "assistant", "content": action},
             {"role": "user", "content": f"Observation:\n{obs.observation_text}"},
         ]
-    return {"success": bool(bench.evaluate(task)), "steps": step + 1, "div_turn": div_turn,
-            "patched": patched, **patch_info}
+    return {"success": bool(bench.evaluate(task)), "steps": step + 1, "first_div_turn": first_div,
+            "n_div_turns": n_div, "n_patched": n_patched, "n_fixed": n_fixed,
+            "patched": n_patched > 0, "fixed": (n_fixed / n_patched) if n_patched else None,
+            "events": events}
 
 
 def parse_args():
@@ -268,17 +282,17 @@ def main():
             r.update(task_id=t.task_id, depth=t.info["depth"], condition=cond, alpha=args.alpha, layer=args.layer)
             results.append(r)
             print(f"[{i+1}/{len(tasks)}] d{r['depth']} {t.info['goal_name']:26} {cond:10} "
-                  f"success={r['success']} div_turn={r['div_turn']} patched={r['patched']} fixed={r.get('fixed')}")
+                  f"success={r['success']} first_div={r['first_div_turn']} div_turns={r['n_div_turns']} patched={r['n_patched']} progress_after_patch={r['n_fixed']}")
         with open(out_dir / "results.jsonl", "w") as f:
             for r in results:
                 f.write(json.dumps(r) + "\n")
 
     import pandas as pd
     df = pd.DataFrame(results)
-    df.to_parquet(out_dir / "results.parquet", index=False)
+    df.assign(events=df.events.map(json.dumps)).to_parquet(out_dir / "results.parquet", index=False)
     summ = df.groupby(["depth", "condition"]).agg(
-        n=("success", "size"), success=("success", "mean"), patched=("patched", "mean"),
-        fixed=("fixed", "mean")).round(3).reset_index()
+        n=("success", "size"), success=("success", "mean"), div_turns=("n_div_turns", "mean"),
+        patches=("n_patched", "mean"), progress_after_patch=("n_fixed", "mean"), fixed_rate=("fixed", "mean")).round(3).reset_index()
     summ.to_csv(out_dir / "summary.csv", index=False)
     print(summ.to_string(index=False))
 
