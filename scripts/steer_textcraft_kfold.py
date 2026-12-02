@@ -224,14 +224,24 @@ def main():
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    ALL_METHODS = ["vector", "resample", "hybrid", "lookahead"]
+    if args.methods is not None:
+        if len(args.methods) == 1 and args.methods[0].lower() == "all":
+            selected_methods = ALL_METHODS
+        else:
+            selected_methods = [m.strip().lower() for m in args.methods]
+    else:
+        selected_methods = [args.method.strip().lower()]
+
     print("=" * 65)
     print("5-Fold Cross-Validation Steering on TextCraft")
     print("=" * 65)
     print(f"Dataset Repo:       {args.repo_id}")
     print(f"Model:              {args.model}")
-    print(f"Layer ID:           {args.layer_id}")
+    print(f"Target Layers:      {args.layers or args.layer_id}")
     print(f"Anchor:             {args.anchor}")
-    print(f"Method:             {args.method.upper()}")
+    print(f"Methods:            {', '.join(m.upper() for m in selected_methods)}")
+    print(f"Rollouts per Task:  {args.n_rollouts}")
     if args.method in ["resample", "hybrid", "resample_steer"]:
         print(f"Resample Budget:    {args.max_resample_attempts} attempts (Temp: {args.resample_temperature})")
     if args.method in ["vector", "hybrid", "resample_steer"]:
