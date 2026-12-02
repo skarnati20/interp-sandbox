@@ -150,6 +150,8 @@ def run_episode(bench, task, patcher, cond, alpha, max_steps, other_donor=None, 
       other_task  donor = pre_gen from a hinted context of a different task (control)
       random      Gaussian noise, norm-matched to the replan donor (control)
       positional  donor = pre_gen of gold-trace turn (#progress turns so far)  (older, weaker variant)
+      hint_text   no activation patch: the hint is put in the prompt as plain text for that turn
+                  (ceiling for the method; history keeps the un-hinted prompt)
     Patching happens at EVERY divergent turn until the step budget runs out or the task is solved.
     A turn is divergent if it makes no progress (see is_divergent). The patched regeneration is
     accepted whether or not it makes progress; there is one patch attempt per turn.
@@ -187,7 +189,11 @@ def run_episode(bench, task, patcher, cond, alpha, max_steps, other_donor=None, 
                     ref = patcher.pre_gen(hinted_messages(msgs, correct))
                     v = torch.from_numpy(rng.standard_normal(ref.shape).astype(np.float32))
                     donor = v / v.norm() * ref.norm()
-                if donor is not None:
+                if cond == "hint_text" and correct:
+                    new_action = patcher.generate(hinted_messages(msgs, correct), None)
+                    n_patched += 1
+                    donor = True  # mark as an intervention for logging below
+                elif donor is not None:
                     new_action = patcher.generate(msgs, donor, alpha)
                     n_patched += 1
                 else:
@@ -198,7 +204,7 @@ def run_episode(bench, task, patcher, cond, alpha, max_steps, other_donor=None, 
                 if donor is not None:
                     n_fixed += int(not still_div)
                     events.append({"turn": step, "unpatched": action, "correct": correct, "patched": new_action,
-                                   "made_progress": not still_div, "exact": bool(correct) and norm_cmd(new_action) == norm_cmd(correct)})
+                                   "made_progress": not still_div, "same_as_unpatched": new_action.strip() == action.strip(), "exact": bool(correct) and norm_cmd(new_action) == norm_cmd(correct)})
                 action, div = new_action, still_div
         if not div:
             n_progress += 1
@@ -224,7 +230,7 @@ def parse_args():
     ap.add_argument("--depths", type=int, nargs="+", default=[3, 4])
     ap.add_argument("--max_tasks_per_depth", type=int, default=None)
     ap.add_argument("--alpha", type=float, default=1.0)
-    ap.add_argument("--conditions", nargs="+", default=["none", "replan", "other_task", "random", "positional"])
+    ap.add_argument("--conditions", nargs="+", default=["none", "replan", "other_task", "random", "positional", "hint_text"])
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--output_dir", default="data/runs/patching")
     ap.add_argument("--dry_run", action="store_true", help="Build/verify gold plans only (no model).")
