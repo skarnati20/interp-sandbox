@@ -355,6 +355,7 @@ class SteeringRunner:
         max_steps: int = 35,
         dynamic_steps: bool = True,
         max_steer_turns: Optional[int] = None,
+        rollout_k: int = 0,
         temperature: float = 0.0,
     ) -> dict:
         """
@@ -469,6 +470,8 @@ class SteeringRunner:
                 "steered_steps": num_steered,
                 "avg_probe_score": float(np.mean(turn_scores)) if turn_scores else 0.0,
                 "actions": actions,
+                "rollout_k": rollout_k,
+                "method": self.method,
             }
 
         finally:
@@ -481,27 +484,35 @@ class SteeringRunner:
         max_steps: int = 35,
         dynamic_steps: bool = True,
         max_steer_turns: Optional[int] = None,
+        n_rollouts: int = 1,
         temperature: float = 0.0,
     ) -> list[dict]:
         """Runs multi-turn evaluation across specified tasks (e.g. 20% validation split) or all benchmark tasks."""
         target_tasks = self.get_tasks(tasks=tasks, limit=max_tasks)
         results = []
+        total_episodes = len(target_tasks) * max(1, n_rollouts)
 
         if self.verbose:
             steer_mode = f"first {max_steer_turns} turns" if max_steer_turns is not None else "all turns"
-            print(f"Starting multi-turn evaluation on {len(target_tasks)} tasks (Method: {self.method}, Anchor: {self.anchor}, Steering: {steer_mode})...")
+            print(f"Starting multi-turn evaluation on {len(target_tasks)} tasks x {n_rollouts} rollouts = {total_episodes} episodes (Method: {self.method}, Anchor: {self.anchor}, Steering: {steer_mode})...")
 
+        ep_count = 0
         for i, task in enumerate(target_tasks):
-            if self.verbose:
-                print(f"[{i + 1}/{len(target_tasks)}] Evaluating Task: {task.task_id}")
-            res = self.run_task(
-                task=task,
-                max_steps=max_steps,
-                dynamic_steps=dynamic_steps,
-                max_steer_turns=max_steer_turns,
-                temperature=temperature,
-            )
-            results.append(res)
+            effective_max_steps = task.info.get("max_steps", max_steps) if dynamic_steps else max_steps
+            for k in range(max(1, n_rollouts)):
+                ep_count += 1
+                effective_temp = temperature if (temperature > 0.0 or n_rollouts == 1) else 0.7
+                if self.verbose:
+                    print(f"[{ep_count}/{total_episodes}] Evaluating Task {i + 1}/{len(target_tasks)}: {task.task_id} (Rollout k={k}, temp={effective_temp})")
+                res = self.run_task(
+                    task=task,
+                    max_steps=max_steps,
+                    dynamic_steps=dynamic_steps,
+                    max_steer_turns=max_steer_turns,
+                    rollout_k=k,
+                    temperature=effective_temp,
+                )
+                results.append(res)
 
         self.shard_writer.close()
         summary_path = self.output_dir / "run_summary.parquet"

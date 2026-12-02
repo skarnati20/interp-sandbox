@@ -85,6 +85,19 @@ def parse_args():
         help="Intervention method: 'vector' (latent vector steering), 'resample' (rejection sampling), or 'hybrid' (steered resampling) (default: vector)",
     )
     parser.add_argument(
+        "--methods",
+        type=str,
+        nargs="+",
+        default=None,
+        help="List of intervention methods to run back-to-back (e.g. --methods vector resample hybrid lookahead, or --methods all). Overrides --method.",
+    )
+    parser.add_argument(
+        "--n_rollouts",
+        type=int,
+        default=1,
+        help="Number of rollouts per task for each method (default: 1; use 5 for multi-rollout testing)",
+    )
+    parser.add_argument(
         "--depths",
         type=int,
         nargs="+",
@@ -298,26 +311,8 @@ def main():
         fold_out_dir = output_dir / f"fold_{fold_num}"
 
         probe_layer = 20 if 20 in target_layers else target_layers[0]
-        runner = SteeringRunner(
-            extractor=extractor,
-            probe=probe,
-            steerer=steerer,
-            benchmark=bench,
-            output_dir=fold_out_dir,
-            layer_id=probe_layer,
-            layer_ids=target_layers,
-            anchor=args.anchor,
-            threshold=args.threshold,
-            method=args.method,
-            max_resample_attempts=args.max_resample_attempts,
-            resample_temperature=args.resample_temperature,
-            lookahead_branches=args.lookahead_branches,
-            lookahead_depth=args.lookahead_depth,
-            lookahead_temp=args.lookahead_temp,
-            verbose=not args.quiet,
-        )
 
-        # Train on 80% fold activations
+        # Train LinearProbe and CentroidSteerer once per fold (shared across all methods)
         print(f"  Fitting LinearProbe on Layer {probe_layer} and CentroidSteerer across Layers {target_layers}...")
         if train_bal.X.ndim == 3:
             probe_idx = target_layers.index(probe_layer)
@@ -334,53 +329,77 @@ def main():
                 layer_ids=[probe_layer],
                 metadata=val_set.metadata,
             )
-            runner.probe.fit(probe_train)
-            runner.steerer.fit(train_bal)
+            probe.fit(probe_train)
+            steerer.fit(train_bal)
             probe_eval = probe.evaluate(probe_val)
         else:
-            runner.train_intervention(train_bal)
+            probe.fit(train_bal)
+            steerer.fit(train_bal)
             probe_eval = probe.evaluate(val_set)
         print(f"  Fold {fold_num} Probe Sanity Check: ROC-AUC = {probe_eval.get('roc_auc', 0.0):.4f}, Acc = {probe_eval.get('accuracy', 0.0):.4f}")
 
-        # Run multi-turn steering on the 20% validation tasks until complete or dynamic budget
-        print(f"  Running multi-turn steered rollouts on Fold {fold_num} test tasks...")
-        fold_results = runner.run_benchmark(
-            tasks=val_tasks,
-            max_tasks=args.max_eval_tasks_per_fold,
-            max_steps=args.max_steps,
-            dynamic_steps=args.dynamic_steps,
-            max_steer_turns=args.max_steer_turns,
-            temperature=args.temperature,
-        )
+        # Run each method back-to-back on this fold's validation tasks
+        for m_idx, current_method in enumerate(selected_methods):
+            print(f"\n  --- [{m_idx + 1}/{len(selected_methods)}] Running Method: {current_method.upper()} (Fold {fold_num}, {args.n_rollouts} rollouts/task) ---")
+            method_out_dir = fold_out_dir / current_method
 
-        # Attach fold metadata to each result
-        for r in fold_results:
-            r["fold"] = fold_num
-        all_steering_results.extend(fold_results)
+            runner = SteeringRunner(
+                extractor=extractor,
+                probe=probe,
+                steerer=steerer,
+                benchmark=bench,
+                output_dir=method_out_dir,
+                layer_id=probe_layer,
+                layer_ids=target_layers,
+                anchor=args.anchor,
+                threshold=args.threshold,
+                method=current_method,
+                max_resample_attempts=args.max_resample_attempts,
+                resample_temperature=args.resample_temperature,
+                lookahead_branches=args.lookahead_branches,
+                lookahead_depth=args.lookahead_depth,
+                lookahead_temp=args.lookahead_temp,
+                verbose=not args.quiet,
+            )
 
-        # Fold summary stats
-        fold_turns = sum(r["num_steps"] for r in fold_results)
-        fold_steered = sum(r["steered_steps"] for r in fold_results)
-        pct_steered = (fold_steered / max(1, fold_turns)) * 100
-        fold_successes = sum(1 for r in fold_results if r.get("is_success", False))
-        fold_success_rate = (fold_successes / max(1, len(fold_results))) * 100
+            fold_results = runner.run_benchmark(
+                tasks=val_tasks,
+                max_tasks=args.max_eval_tasks_per_fold,
+                max_steps=args.max_steps,
+                dynamic_steps=args.dynamic_steps,
+                max_steer_turns=args.max_steer_turns,
+                n_rollouts=args.n_rollouts,
+                temperature=args.temperature,
+            )
 
-        fold_stat = {
-            "fold": fold_num,
-            "val_tasks": len(fold_results),
-            "successes": fold_successes,
-            "success_rate": fold_success_rate,
-            "probe_roc_auc": probe_eval.get("roc_auc", 0.0),
-            "probe_accuracy": probe_eval.get("accuracy", 0.0),
-            "total_turns": fold_turns,
-            "steered_turns": fold_steered,
-            "pct_turns_steered": pct_steered,
-        }
-        fold_metrics.append(fold_stat)
-        print(
-            f"  Fold {fold_num} Complete: Success Rate: {fold_success_rate:.1f}% ({fold_successes}/{len(fold_results)}) | "
-            f"Turns: {fold_turns} ({fold_steered} steered, {pct_steered:.1f}%)"
-        )
+            for r in fold_results:
+                r["fold"] = fold_num
+                r["method"] = current_method
+            all_steering_results.extend(fold_results)
+
+            fold_turns = sum(r["num_steps"] for r in fold_results)
+            fold_steered = sum(r["steered_steps"] for r in fold_results)
+            pct_steered = (fold_steered / max(1, fold_turns)) * 100
+            fold_successes = sum(1 for r in fold_results if r.get("is_success", False))
+            fold_success_rate = (fold_successes / max(1, len(fold_results))) * 100
+
+            fold_stat = {
+                "fold": fold_num,
+                "method": current_method,
+                "val_episodes": len(fold_results),
+                "successes": fold_successes,
+                "success_rate": fold_success_rate,
+                "probe_roc_auc": probe_eval.get("roc_auc", 0.0),
+                "probe_accuracy": probe_eval.get("accuracy", 0.0),
+                "total_turns": fold_turns,
+                "steered_turns": fold_steered,
+                "pct_turns_steered": pct_steered,
+            }
+            fold_metrics.append(fold_stat)
+            print(
+                f"  Method {current_method.upper()} (Fold {fold_num}) Complete: Success Rate: {fold_success_rate:.1f}% ({fold_successes}/{len(fold_results)}) | "
+                f"Turns: {fold_turns} ({fold_steered} steered, {pct_steered:.1f}%)"
+            )
 
     # 5. Save consolidated steering results across all 5 folds
     print("\n" + "=" * 65)
