@@ -81,8 +81,33 @@ def parse_args():
         "--method",
         type=str,
         default="vector",
-        choices=["vector", "resample", "hybrid", "resample_steer"],
+        choices=["vector", "resample", "hybrid", "resample_steer", "lookahead", "lookahead_prune"],
         help="Intervention method: 'vector' (latent vector steering), 'resample' (rejection sampling), or 'hybrid' (steered resampling) (default: vector)",
+    )
+    parser.add_argument(
+        "--depths",
+        type=int,
+        nargs="+",
+        default=None,
+        help="Specific recipe depth levels to evaluate (default: None = all depths; e.g. --depths 3 4)",
+    )
+    parser.add_argument(
+        "--lookahead_branches",
+        type=int,
+        default=5,
+        help="Number of candidate branches to sample at failure turns during lookahead search (default: 5)",
+    )
+    parser.add_argument(
+        "--lookahead_depth",
+        type=int,
+        default=3,
+        help="Number of future turns to simulate per branch during lookahead search (default: 3)",
+    )
+    parser.add_argument(
+        "--lookahead_temp",
+        type=float,
+        default=0.7,
+        help="Sampling temperature for lookahead exploration (default: 0.7)",
     )
     parser.add_argument(
         "--max_resample_attempts",
@@ -262,7 +287,10 @@ def main():
         # Resolve validation tasks for this fold (20% test tasks)
         val_task_ids = list(val_set.metadata["task_id"].unique())
         val_tasks = [task_map[tid] for tid in val_task_ids if tid in task_map]
-        print(f"  Validation tasks: {len(val_tasks)} unique tasks")
+        if args.depths is not None:
+            val_tasks = [t for t in val_tasks if t.info.get("depth") in args.depths]
+        depth_label = f"Depths {args.depths}" if args.depths is not None else "All Depths"
+        print(f"  Validation tasks ({depth_label}): {len(val_tasks)} unique tasks")
 
         # Initialize fold-specific components
         probe = LinearProbe(c_reg=args.c_reg)
@@ -283,6 +311,9 @@ def main():
             method=args.method,
             max_resample_attempts=args.max_resample_attempts,
             resample_temperature=args.resample_temperature,
+            lookahead_branches=args.lookahead_branches,
+            lookahead_depth=args.lookahead_depth,
+            lookahead_temp=args.lookahead_temp,
             verbose=not args.quiet,
         )
 

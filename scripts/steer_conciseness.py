@@ -107,6 +107,13 @@ def parse_args():
         help="Run live steering evaluation on TextCraft tasks using the conciseness vector",
     )
     parser.add_argument(
+        "--depths",
+        type=int,
+        nargs="+",
+        default=None,
+        help="Specific recipe depth levels to evaluate (default: None = all depths; e.g. --depths 3 4)",
+    )
+    parser.add_argument(
         "--max_eval_tasks",
         type=int,
         default=None,
@@ -338,6 +345,8 @@ def main():
         print("\n[4/4] Running Live Steering Evaluation with Conciseness Vector...")
         bench = TextCraftBenchmark(num_tasks=544)
         tasks = bench.list_tasks()
+        if args.depths is not None:
+            tasks = [t for t in tasks if t.info.get("depth") in args.depths]
         if args.max_eval_tasks:
             tasks = tasks[:args.max_eval_tasks]
 

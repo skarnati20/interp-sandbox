@@ -37,6 +37,9 @@ class SteeringRunner:
         method: str = "vector",
         max_resample_attempts: int = 5,
         resample_temperature: float = 0.7,
+        lookahead_branches: int = 5,
+        lookahead_depth: int = 3,
+        lookahead_temp: float = 0.7,
         shard_size: int = 2000,
         verbose: bool = True,
     ):
@@ -54,6 +57,9 @@ class SteeringRunner:
         self.method = method.strip().lower()
         self.max_resample_attempts = max(1, max_resample_attempts)
         self.resample_temperature = resample_temperature
+        self.lookahead_branches = max(1, lookahead_branches)
+        self.lookahead_depth = max(1, lookahead_depth)
+        self.lookahead_temp = lookahead_temp
         self.shard_size = shard_size
         self.verbose = verbose
 
@@ -193,6 +199,84 @@ class SteeringRunner:
             best_result, best_score, best_intervened = max(candidates, key=lambda c: c[1])
             return best_result, best_score, True
 
+        # --- Lookahead Value-Guided Tree Pruning ---
+        if self.method in ["lookahead", "lookahead_prune", "lookahead_resample"]:
+            # Evaluate greedy action first
+            default_result = self.extractor.step_forward(messages, temperature=temperature)
+            feat = default_result.get_anchor_state(anchor=self.anchor, layer_ids=[self.layer_id])
+            act_np = feat.detach().cpu().to(torch.float32).numpy().reshape(1, -1)
+            default_score = float(self.probe.predict(act_np, return_proba=True)[0])
+
+            if default_score >= self.threshold or not can_steer:
+                return default_result, default_score, False
+
+            # Model predicted to fail: trigger lookahead exploration across branches
+            from collections import Counter
+            saved_inv = Counter(self.benchmark.inventory)
+            saved_done = getattr(self.benchmark, "is_completed", False)
+
+            candidates = [(default_result, default_score)]
+            for _ in range(self.lookahead_branches - 1):
+                cand_res = self.extractor.step_forward(messages, temperature=max(self.lookahead_temp, 0.1))
+                cand_feat = cand_res.get_anchor_state(anchor=self.anchor, layer_ids=[self.layer_id])
+                cand_act = cand_feat.detach().cpu().to(torch.float32).numpy().reshape(1, -1)
+                cand_score = float(self.probe.predict(cand_act, return_proba=True)[0])
+                candidates.append((cand_res, cand_score))
+
+            branch_evals = []
+            for cand_res, init_score in candidates:
+                # Restore environment to snapshot
+                self.benchmark.inventory = Counter(saved_inv)
+                if hasattr(self.benchmark, "is_completed"):
+                    self.benchmark.is_completed = saved_done
+
+                branch_messages = list(messages)
+                cand_action = cand_res.completion_text.strip()
+                scores = [init_score]
+
+                obs = self.benchmark.step(cand_action)
+                obs_lower = obs.observation_text.lower()
+                if obs_lower.startswith("could not") or "invalid" in obs_lower:
+                    scores[0] = 0.0
+
+                if obs.is_done:
+                    scores.append(1.0 if getattr(self.benchmark, "is_completed", False) else 0.0)
+                else:
+                    branch_messages.append({"role": "assistant", "content": cand_action})
+                    branch_messages.append({"role": "user", "content": f"Observation:\n{obs.observation_text}"})
+
+                    # Simulate lookahead_depth future turns
+                    for _ in range(self.lookahead_depth):
+                        next_res = self.extractor.step_forward(branch_messages, temperature=0.0)
+                        next_action = next_res.completion_text.strip()
+                        next_feat = next_res.get_anchor_state(anchor=self.anchor, layer_ids=[self.layer_id])
+                        next_act = next_feat.detach().cpu().to(torch.float32).numpy().reshape(1, -1)
+                        next_score = float(self.probe.predict(next_act, return_proba=True)[0])
+
+                        obs = self.benchmark.step(next_action)
+                        obs_sub_lower = obs.observation_text.lower()
+                        if obs_sub_lower.startswith("could not") or "invalid" in obs_sub_lower:
+                            next_score = 0.0
+                        if getattr(self.benchmark, "is_completed", False):
+                            next_score = 1.0
+
+                        scores.append(next_score)
+                        if obs.is_done:
+                            break
+                        branch_messages.append({"role": "assistant", "content": next_action})
+                        branch_messages.append({"role": "user", "content": f"Observation:\n{obs.observation_text}"})
+
+                avg_branch_score = sum(scores) / len(scores)
+                branch_evals.append((cand_res, avg_branch_score, True))
+
+            # Restore benchmark back to exact pre-intervention state
+            self.benchmark.inventory = Counter(saved_inv)
+            if hasattr(self.benchmark, "is_completed"):
+                self.benchmark.is_completed = saved_done
+
+            best_res, best_score, _ = max(branch_evals, key=lambda b: b[1])
+            return best_res, best_score, True
+
         # --- Resampling Intervention (Best-of-N Rejection Sampling) ---
         if self.method == "resample":
             candidates = []
@@ -319,6 +403,8 @@ class SteeringRunner:
                     first_line = action_text.split("\n")[0] if "\n" in action_text else action_text
                     if self.method in ["hybrid", "resample_steer"]:
                         mode_tag = "HYBRID_STEER"
+                    elif self.method in ["lookahead", "lookahead_prune"]:
+                        mode_tag = "LOOKAHEAD"
                     elif self.method == "resample":
                         mode_tag = "RESAMPLED"
                     else:
