@@ -31,6 +31,7 @@ class SteeringRunner:
         benchmark: BaseBenchmark,
         output_dir: str | Path = "data/runs/steered",
         layer_id: int = 20,
+        layer_ids: Optional[list[int]] = None,
         anchor: str = "post_gen",
         threshold: float = 0.5,
         method: str = "vector",
@@ -46,7 +47,8 @@ class SteeringRunner:
 
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(parents=True, exist_ok=True)
-        self.layer_id = layer_id
+        self.layer_ids = [int(l) for l in layer_ids] if layer_ids is not None else [layer_id]
+        self.layer_id = self.layer_ids[0]
         self.anchor = anchor.strip().lower()
         self.threshold = threshold
         self.method = method.strip().lower()
@@ -59,7 +61,7 @@ class SteeringRunner:
         self.shard_writer = ShardWriter(
             output_dir=self.features_dir,
             shard_size=shard_size,
-            layer_ids=[layer_id],
+            layer_ids=self.layer_ids,
         )
 
     def train_intervention(self, train_set: ActivationDataset) -> None:
@@ -79,25 +81,37 @@ class SteeringRunner:
     def _steer_forward(
         self,
         messages: list[dict],
-        delta_vector: np.ndarray,
+        delta_vector: dict[int, np.ndarray] | np.ndarray,
         temperature: float = 0.0,
     ) -> ExtractionResult:
-        """Runs extractor generation while injecting the intervention delta vector into the target layer."""
-        target_layer = self.extractor.model.model.layers[self.layer_id]
-        vec_tensor = torch.from_numpy(delta_vector).to(device=self.extractor.device)
+        """Runs extractor generation while injecting intervention delta vector(s) across target layer(s)."""
+        handles = []
+        if isinstance(delta_vector, dict):
+            deltas = delta_vector
+        else:
+            deltas = {self.layer_id: delta_vector}
 
-        def hook_fn(module, input, output):
-            is_tuple = isinstance(output, tuple)
-            hidden = output[0] if is_tuple else output
-            v = vec_tensor.to(dtype=hidden.dtype)
-            hidden = hidden + v
-            return (hidden,) + output[1:] if is_tuple else hidden
+        for l_id, d_vec in deltas.items():
+            if l_id < len(self.extractor.model.model.layers):
+                layer_mod = self.extractor.model.model.layers[l_id]
+                vec_tensor = torch.from_numpy(d_vec).to(device=self.extractor.device)
 
-        handle = target_layer.register_forward_hook(hook_fn)
+                def make_hook(v):
+                    def hook_fn(module, input, output):
+                        is_tuple = isinstance(output, tuple)
+                        hidden = output[0] if is_tuple else output
+                        v_cast = v.to(dtype=hidden.dtype)
+                        hidden = hidden + v_cast
+                        return (hidden,) + output[1:] if is_tuple else hidden
+                    return hook_fn
+
+                handles.append(layer_mod.register_forward_hook(make_hook(vec_tensor)))
+
         try:
             return self.extractor.step_forward(messages, temperature=temperature)
         finally:
-            handle.remove()
+            for h in handles:
+                h.remove()
 
     def run_turn(
         self,
@@ -218,9 +232,12 @@ class SteeringRunner:
             intervened = False
 
             if can_steer and score < self.threshold:
-                steered_act = self.steerer.intervene(act_np)
-                delta = steered_act - act_np
-                result = self._steer_forward(messages, delta_vector=delta, temperature=temperature)
+                if hasattr(self.steerer, "get_layer_deltas"):
+                    deltas = self.steerer.get_layer_deltas()
+                else:
+                    steered_act = self.steerer.intervene(act_np)
+                    deltas = {self.layer_id: steered_act - act_np}
+                result = self._steer_forward(messages, delta_vector=deltas, temperature=temperature)
                 intervened = True
             else:
                 result = self.extractor.step_forward(messages, temperature=temperature)
@@ -238,9 +255,12 @@ class SteeringRunner:
             intervened = False
 
             if can_steer and score < self.threshold:
-                steered_act = self.steerer.intervene(act_np)
-                delta = steered_act - act_np
-                result = self._steer_forward(messages, delta_vector=delta, temperature=temperature)
+                if hasattr(self.steerer, "get_layer_deltas"):
+                    deltas = self.steerer.get_layer_deltas()
+                else:
+                    steered_act = self.steerer.intervene(act_np)
+                    deltas = {self.layer_id: steered_act - act_np}
+                result = self._steer_forward(messages, delta_vector=deltas, temperature=temperature)
                 intervened = True
 
             return result, score, intervened

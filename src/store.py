@@ -165,7 +165,7 @@ class ShardReader:
         cls,
         repo_id: str,
         anchor: Optional[str] = None,
-        layer: Optional[int] = None,
+        layer: Optional[int | list[int]] = None,
         repo_type: str = "dataset",
         allow_patterns: Optional[list[str]] = None,
         local_dir: Optional[str | Path] = None,
@@ -200,7 +200,7 @@ class ShardReader:
         feat_path: Path,
         meta_path: Path,
         anchor: Optional[str] = None,
-        layer: Optional[int] = None,
+        layer: Optional[int | list[int]] = None,
     ) -> Optional[ActivationDataset]:
         """Loads and filters a single shard pair."""
         with np.load(feat_path) as npz_data:
@@ -220,14 +220,27 @@ class ShardReader:
             filtered_x = raw_x
             filtered_meta = meta_df.reset_index(drop=True)
 
-        # 2. Slice target layer if specified and tensor has layer dimension
+        # 2. Slice target layer(s) if specified and tensor has layer dimension
         selected_layers = layer_ids
         if layer is not None and filtered_x.ndim == 3:
-            if layer not in layer_ids:
-                raise ValueError(f"Requested layer {layer} not found in shard layers {layer_ids}")
-            layer_pos = layer_ids.index(layer)
-            filtered_x = filtered_x[:, layer_pos, :]  # Shape: [N, hidden_dim]
-            selected_layers = [layer]
+            if isinstance(layer, (int, np.integer)):
+                target_layers = [int(layer)]
+                is_single = True
+            else:
+                target_layers = [int(l) for l in layer]
+                is_single = False
+
+            missing = [l for l in target_layers if l not in layer_ids]
+            if missing:
+                raise ValueError(f"Requested layers {missing} not found in shard layers {layer_ids}")
+
+            indices = [layer_ids.index(l) for l in target_layers]
+            if is_single:
+                filtered_x = filtered_x[:, indices[0], :]  # Shape: [N, hidden_dim]
+                selected_layers = [target_layers[0]]
+            else:
+                filtered_x = filtered_x[:, indices, :]     # Shape: [N, len(indices), hidden_dim]
+                selected_layers = target_layers
 
         # 3. Extract binary success labels
         if "success" in filtered_meta.columns:
@@ -245,7 +258,7 @@ class ShardReader:
     def iter_shards(
         self,
         anchor: Optional[str] = None,
-        layer: Optional[int] = None,
+        layer: Optional[int | list[int]] = None,
     ) -> Iterator[ActivationDataset]:
         """
         Yields an ActivationDataset shard-by-shard to minimize peak memory usage.
@@ -259,7 +272,7 @@ class ShardReader:
     def read_all(
         self,
         anchor: Optional[str] = None,
-        layer: Optional[int] = None,
+        layer: Optional[int | list[int]] = None,
     ) -> ActivationDataset:
         """
         Loads and concatenates all shards into a single consolidated ActivationDataset.

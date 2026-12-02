@@ -64,6 +64,13 @@ def parse_args():
         help="Transformer layer index for steering and activation extraction (default: 20)",
     )
     parser.add_argument(
+        "--layers",
+        type=int,
+        nargs="+",
+        default=None,
+        help="Transformer layer indices for multi-layer band steering (default: None = uses --layer_id; e.g. --layers 16 18 20 22)",
+    )
+    parser.add_argument(
         "--anchor",
         type=str,
         default="post_gen",
@@ -199,13 +206,16 @@ def main():
     print("=" * 65)
 
     # 1. Download / Load TextCraft Activations from Hugging Face
-    print("\n[1/4] Fetching TextCraft activations from Hugging Face...")
+    target_layers = [int(l) for l in args.layers] if args.layers is not None else [args.layer_id]
+    layer_slice = target_layers if len(target_layers) > 1 else target_layers[0]
+
+    print(f"\n[1/4] Fetching TextCraft activations from Hugging Face (Target Layers: {target_layers})...")
     data_path = download_activations(
         repo_id=args.repo_id,
         token=args.token,
     )
     reader = ShardReader(data_path)
-    dataset = reader.read_all(anchor=args.anchor, layer=args.layer_id)
+    dataset = reader.read_all(anchor=args.anchor, layer=layer_slice)
     print(f"  -> Loaded {dataset.num_samples} activation samples.")
     print(f"  -> Unique task IDs: {dataset.metadata['task_id'].nunique()}")
     print(f"  -> Success label distribution: 0={np.sum(dataset.y == 0)}, 1={np.sum(dataset.y == 1)}")
@@ -259,13 +269,15 @@ def main():
         steerer = CentroidSteerer(alpha=args.alpha, normalize=args.normalize)
         fold_out_dir = output_dir / f"fold_{fold_num}"
 
+        probe_layer = 20 if 20 in target_layers else target_layers[0]
         runner = SteeringRunner(
             extractor=extractor,
             probe=probe,
             steerer=steerer,
             benchmark=bench,
             output_dir=fold_out_dir,
-            layer_id=args.layer_id,
+            layer_id=probe_layer,
+            layer_ids=target_layers,
             anchor=args.anchor,
             threshold=args.threshold,
             method=args.method,
@@ -275,11 +287,28 @@ def main():
         )
 
         # Train on 80% fold activations
-        print(f"  Fitting LinearProbe and CentroidSteerer on Fold {fold_num} training data...")
-        runner.train_intervention(train_bal)
-
-        # Evaluate probe classification performance on validation fold activations as sanity check
-        probe_eval = probe.evaluate(val_set)
+        print(f"  Fitting LinearProbe on Layer {probe_layer} and CentroidSteerer across Layers {target_layers}...")
+        if train_bal.X.ndim == 3:
+            probe_idx = target_layers.index(probe_layer)
+            from src.store import ActivationDataset
+            probe_train = ActivationDataset(
+                X=train_bal.X[:, probe_idx, :],
+                y=train_bal.y,
+                layer_ids=[probe_layer],
+                metadata=train_bal.metadata,
+            )
+            probe_val = ActivationDataset(
+                X=val_set.X[:, probe_idx, :],
+                y=val_set.y,
+                layer_ids=[probe_layer],
+                metadata=val_set.metadata,
+            )
+            runner.probe.fit(probe_train)
+            runner.steerer.fit(train_bal)
+            probe_eval = probe.evaluate(probe_val)
+        else:
+            runner.train_intervention(train_bal)
+            probe_eval = probe.evaluate(val_set)
         print(f"  Fold {fold_num} Probe Sanity Check: ROC-AUC = {probe_eval.get('roc_auc', 0.0):.4f}, Acc = {probe_eval.get('accuracy', 0.0):.4f}")
 
         # Run multi-turn steering on the 20% validation tasks until complete or dynamic budget
