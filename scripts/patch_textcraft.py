@@ -142,12 +142,29 @@ def hinted_messages(messages, correct_action):
     return m
 
 
+def get_useful_items_for_goal(tree, goal_item_id: str) -> set[str]:
+    """Finds all item IDs and tags that transitively belong to the target recipe DAG."""
+    recipes = tree.traverse_recipe_tree(goal_item_id, set())
+    valid_items = {goal_item_id}
+    for r in recipes:
+        valid_items.add(r.output_item.item_tag.name)
+        for inp in r.input_items:
+            valid_items.add(inp.item_tag.name)
+            if inp.item_tag.tag:
+                valid_items.update(tree.get_items_with_tags(inp.item_tag.tag))
+    return valid_items
+
+
 def get_clean_history_messages(bench, task, current_inv: dict):
     """
     Constructs the clean, optimal message history leading from empty inventory up to `current_inv`.
+    Filters out any useless junk or distractor crafts that do not belong to the target recipe DAG.
     Simulates the clean action sequence through `bench` to get authentic observation strings.
     """
-    if not current_inv or sum(current_inv.values()) == 0:
+    useful_set = get_useful_items_for_goal(bench.crafting_tree, task.info["goal_item_id"])
+    useful_inv = {k: v for k, v in current_inv.items() if k in useful_set and v > 0}
+
+    if not useful_inv:
         obs = bench.reset(task)
         return build_prompt(task, obs.observation_text), []
 
@@ -155,7 +172,7 @@ def get_clean_history_messages(bench, task, current_inv: dict):
     clean_actions = []
     scratch_inv = Counter()
     gets = Counter()
-    for item_id, count in current_inv.items():
+    for item_id, count in useful_inv.items():
         if count <= 0:
             continue
         try:
@@ -222,11 +239,13 @@ def run_episode(bench, task, patcher, cond, alpha, max_steps, other_donor=None, 
                 bench.inventory, bench.is_completed = Counter(inv_before), done_before
                 correct = replan_next_action(bench, task, dict(inv_before))
                 if cond == "clean_history":
-                    if sum(inv_before.values()) > 0:
+                    useful_set = get_useful_items_for_goal(bench.crafting_tree, task.info["goal_item_id"])
+                    has_useful = any(k in useful_set and v > 0 for k, v in inv_before.items())
+                    if has_useful:
                         clean_msgs, clean_acts = get_clean_history_messages(bench, task, dict(inv_before))
                         donor = patcher.pre_gen(clean_msgs)
                     else:
-                        # Inventory empty: let environment error feedback play out naturally
+                        # No useful items in inventory: let environment feedback play out naturally
                         donor = None
 
                 elif cond == "replan" and correct:
