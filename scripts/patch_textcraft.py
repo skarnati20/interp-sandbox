@@ -30,7 +30,7 @@ import torch
 
 from src.activations import ActivationExtractor
 from src.benchmark.textcraft import TextCraftBenchmark, TextCraftActionParser
-from src.benchmark.textcraft.gold import build_gold_plan, GoldPlanner, replan_next_action, verify_plan
+from src.benchmark.textcraft.gold import build_gold_plan, GoldPlanner, replan_next_action, verify_plan, item_id_to_str
 
 
 # ----------------------------------------------------------------------------- helpers
@@ -142,11 +142,54 @@ def hinted_messages(messages, correct_action):
     return m
 
 
+def get_clean_history_messages(bench, task, current_inv: dict):
+    """
+    Constructs the clean, optimal message history leading from empty inventory up to `current_inv`.
+    Simulates the clean action sequence through `bench` to get authentic observation strings.
+    """
+    if not current_inv or sum(current_inv.values()) == 0:
+        obs = bench.reset(task)
+        return build_prompt(task, obs.observation_text), []
+
+    planner = GoldPlanner(bench.crafting_tree, set(task.info["recipes"]))
+    clean_actions = []
+    scratch_inv = Counter()
+    gets = Counter()
+    for item_id, count in current_inv.items():
+        if count <= 0:
+            continue
+        try:
+            planner._make(item_id, count, scratch_inv, clean_actions, gets)
+        except Exception:
+            if not bench.crafting_tree.is_craftable(item_id):
+                gets[item_id] += count
+
+    get_lines = [f"get {n} {item_id_to_str(i)}" for i, n in gets.items()]
+    all_clean_actions = get_lines + clean_actions
+
+    saved_inv = Counter(bench.inventory)
+    saved_completed = bench.is_completed
+
+    obs = bench.reset(task)
+    msgs = build_prompt(task, obs.observation_text)
+    for a in all_clean_actions:
+        obs = bench.step(a)
+        msgs.append({"role": "assistant", "content": a})
+        msgs.append({"role": "user", "content": f"Observation:\n{obs.observation_text}"})
+
+    bench.inventory = Counter(saved_inv)
+    bench.is_completed = saved_completed
+
+    return msgs, all_clean_actions
+
+
 def run_episode(bench, task, patcher, cond, alpha, max_steps, other_donor=None, rng=None, verbose=False):
     """
     cond:
-      none        no patching (baseline)
-      replan      donor = layer-L pre_gen of the SAME history + hint naming the re-planned correct action
+      none           no patching (baseline)
+      clean_history  donor = layer-L pre_gen of the clean history that produces current inventory
+                     (no hint text, pure representation transplant once model has acquired items)
+      replan         donor = layer-L pre_gen of the SAME history + hint naming the re-planned correct action
       other_task  donor = pre_gen from a hinted context of a different task (control)
       random      Gaussian noise, norm-matched to the replan donor (control)
       positional  donor = pre_gen of gold-trace turn (#progress turns so far)  (older, weaker variant)
@@ -178,8 +221,15 @@ def run_episode(bench, task, patcher, cond, alpha, max_steps, other_donor=None, 
             if cond != "none" and not obs_try.is_done:
                 bench.inventory, bench.is_completed = Counter(inv_before), done_before
                 correct = replan_next_action(bench, task, dict(inv_before))
-                donor = None
-                if cond == "replan" and correct:
+                if cond == "clean_history":
+                    if sum(inv_before.values()) > 0:
+                        clean_msgs, clean_acts = get_clean_history_messages(bench, task, dict(inv_before))
+                        donor = patcher.pre_gen(clean_msgs)
+                    else:
+                        # Inventory empty: let environment error feedback play out naturally
+                        donor = None
+
+                elif cond == "replan" and correct:
                     donor = patcher.pre_gen(hinted_messages(msgs, correct))
                 elif cond == "positional":
                     donor = patcher.pre_gen(gold_turns[min(n_progress, len(gold_turns) - 1)][0])
@@ -189,6 +239,7 @@ def run_episode(bench, task, patcher, cond, alpha, max_steps, other_donor=None, 
                     ref = patcher.pre_gen(hinted_messages(msgs, correct))
                     v = torch.from_numpy(rng.standard_normal(ref.shape).astype(np.float32))
                     donor = v / v.norm() * ref.norm()
+
                 if cond == "hint_text" and correct:
                     new_action = patcher.generate(hinted_messages(msgs, correct), None)
                     n_patched += 1
@@ -230,7 +281,7 @@ def parse_args():
     ap.add_argument("--depths", type=int, nargs="+", default=[3, 4])
     ap.add_argument("--max_tasks_per_depth", type=int, default=None)
     ap.add_argument("--alpha", type=float, default=1.0)
-    ap.add_argument("--conditions", nargs="+", default=["none", "replan", "other_task", "random", "positional", "hint_text"])
+    ap.add_argument("--conditions", nargs="+", default=["none", "clean_history"])
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--output_dir", default="data/runs/patching")
     ap.add_argument("--dry_run", action="store_true", help="Build/verify gold plans only (no model).")
