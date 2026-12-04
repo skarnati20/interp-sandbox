@@ -76,4 +76,7 @@ class CentroidSteerer(Steerer):
     def intervene(self, activation: np.ndarray) -> np.ndarray:
         if self.steering_direction is None:
             raise ValueError("CentroidSteerer has not been fitted yet. Call fit() first.")
+        if self.steering_direction.ndim == 2:
+            if activation.ndim <= 2 and activation.shape[-1] == self.steering_direction.shape[-1]:
+                return activation + self.alpha * self.steering_direction[0]
         return activation + self.alpha * self.steering_direction

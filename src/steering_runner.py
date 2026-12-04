@@ -106,7 +106,7 @@ class SteeringRunner:
                     def hook_fn(module, input, output):
                         is_tuple = isinstance(output, tuple)
                         hidden = output[0] if is_tuple else output
-                        v_cast = v.to(dtype=hidden.dtype)
+                        v_cast = v.view(1, 1, -1).to(dtype=hidden.dtype)
                         hidden = hidden + v_cast
                         return (hidden,) + output[1:] if is_tuple else hidden
                     return hook_fn
@@ -166,21 +166,30 @@ class SteeringRunner:
                 if score >= self.threshold or not can_steer:
                     return result, score, False
 
+            if hasattr(self.steerer, "get_layer_deltas"):
+                deltas = self.steerer.get_layer_deltas()
+            else:
                 steered_act = self.steerer.intervene(act_np)
-                delta = steered_act - act_np
+                deltas = {self.layer_id: (steered_act - act_np).reshape(-1)}
 
-            # Under the steering vector, resample candidate actions up to budget
-            target_layer = self.extractor.model.model.layers[self.layer_id]
-            vec_tensor = torch.from_numpy(delta).to(device=self.extractor.device)
+            # Under the steering vector(s), resample candidate actions up to budget
+            handles = []
+            for l_id, d_vec in deltas.items():
+                if l_id < len(self.extractor.model.model.layers):
+                    layer_mod = self.extractor.model.model.layers[l_id]
+                    vec_tensor = torch.from_numpy(d_vec.reshape(-1)).to(device=self.extractor.device)
 
-            def hook_fn(module, input, output):
-                is_tuple = isinstance(output, tuple)
-                hidden = output[0] if is_tuple else output
-                v = vec_tensor.to(dtype=hidden.dtype)
-                hidden = hidden + v
-                return (hidden,) + output[1:] if is_tuple else hidden
+                    def make_hook(v):
+                        def hook_fn(module, input, output):
+                            is_tuple = isinstance(output, tuple)
+                            hidden = output[0] if is_tuple else output
+                            v_cast = v.view(1, 1, -1).to(dtype=hidden.dtype)
+                            hidden = hidden + v_cast
+                            return (hidden,) + output[1:] if is_tuple else hidden
+                        return hook_fn
 
-            handle = target_layer.register_forward_hook(hook_fn)
+                    handles.append(layer_mod.register_forward_hook(make_hook(vec_tensor)))
+
             candidates: list[tuple[ExtractionResult, float, bool]] = []
             try:
                 for attempt in range(self.max_resample_attempts):
@@ -194,7 +203,8 @@ class SteeringRunner:
                     if cand_score >= self.threshold:
                         return cand_result, cand_score, True
             finally:
-                handle.remove()
+                for h in handles:
+                    h.remove()
 
             best_result, best_score, best_intervened = max(candidates, key=lambda c: c[1])
             return best_result, best_score, True
