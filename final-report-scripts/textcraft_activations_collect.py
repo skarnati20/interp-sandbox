@@ -6,6 +6,9 @@ from pathlib import Path
 import sys
 from typing import Optional
 
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+
 from huggingface_hub import HfApi, login
 
 from src.activations import ActivationExtractor
