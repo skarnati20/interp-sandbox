@@ -579,7 +579,12 @@ def main():
     hf_api = prepare_hf_upload(args.hf_token, args.hf_repo_name)
 
     mode_label = get_mode_label(args)
-    output_dir = Path(f"data/runs/textcraft_intervention_{mode_label}_l{args.layer_id}_{args.anchor}")
+    run_parts = [f"textcraft_intervention_{mode_label}", f"l{args.layer_id}", args.anchor]
+    if args.add_steering_vector:
+        run_parts.append(f"a{args.alpha}")
+    if args.resample:
+        run_parts.append(f"w{args.resample_width}_h{args.resample_height}")
+    output_dir = Path("data/runs") / "_".join(run_parts)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     print("=" * 65)
@@ -626,7 +631,7 @@ def main():
 
     # 3. Initialize model & ActivationExtractor
     print("\n[3/4] Loading model & ActivationExtractor...")
-    extractor = ActivationExtractor(model=args.model)
+    extractor = ActivationExtractor(model=args.model, enable_thinking=False)
 
     # 4. 5-Fold Stratified Group Cross-Validation
     print("\n[4/4] Running 5-Fold Cross-Validation...")
