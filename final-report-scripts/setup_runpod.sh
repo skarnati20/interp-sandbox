@@ -34,7 +34,6 @@ pip install -U \
     safetensors \
     huggingface_hub \
     hf_transfer \
-    torchvision \
     pillow \
     sentencepiece \
     protobuf \
