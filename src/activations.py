@@ -132,10 +132,16 @@ class ActivationExtractor:
         device: str = "cuda" if torch.cuda.is_available() else "cpu",
         torch_dtype: torch.dtype = torch.bfloat16,
         max_seq_len: Optional[int] = 16384,
+        max_new_tokens: int = 512,
+        enable_thinking: Optional[bool] = None,
     ):
         self.device = device
         self.max_seq_len = max_seq_len
+        self.max_new_tokens = max_new_tokens
+        self.enable_thinking = enable_thinking
         self.tokenizer = AutoTokenizer.from_pretrained(model)
+        if self.tokenizer.pad_token_id is None and self.tokenizer.eos_token_id is not None:
+            self.tokenizer.pad_token_id = self.tokenizer.eos_token_id
 
         model_kwargs = {
             "device_map": "auto" if device == "cuda" else None,
@@ -157,16 +163,25 @@ class ActivationExtractor:
             self.model.to(self.device)
         self.model.eval()
 
+    def _format_prompt(self, messages: list[dict]) -> str:
+        kwargs = {"tokenize": False, "add_generation_prompt": True}
+        if self.enable_thinking is not None:
+            kwargs["enable_thinking"] = self.enable_thinking
+        try:
+            return self.tokenizer.apply_chat_template(messages, **kwargs)
+        except TypeError:
+            kwargs.pop("enable_thinking", None)
+            return self.tokenizer.apply_chat_template(messages, **kwargs)
+
     @torch.inference_mode()
     def step_forward(
         self,
         messages: list[dict],
-        max_new_tokens: int = 512,
+        max_new_tokens: Optional[int] = None,
         temperature: float = 0.0,
     ) -> ExtractionResult:
-        prompt_text = self.tokenizer.apply_chat_template(
-            messages, tokenize=False, add_generation_prompt=True
-        )
+        max_new_tokens = max_new_tokens if max_new_tokens is not None else self.max_new_tokens
+        prompt_text = self._format_prompt(messages)
         inputs = self.tokenizer(prompt_text, return_tensors="pt")
         input_ids = inputs.input_ids
 
@@ -183,6 +198,7 @@ class ActivationExtractor:
             "do_sample": temperature > 0.0,
             "return_dict_in_generate": True,
             "output_hidden_states": True,
+            "pad_token_id": self.tokenizer.pad_token_id,
         }
         if temperature > 0.0:
             generate_kwargs["temperature"] = temperature
@@ -235,9 +251,7 @@ class ActivationExtractor:
         Executes a single forward pass over pre-existing messages and completion (teacher-forcing),
         extracting residual stream activations without autoregressive generation.
         """
-        prompt_text = self.tokenizer.apply_chat_template(
-            messages, tokenize=False, add_generation_prompt=True
-        )
+        prompt_text = self._format_prompt(messages)
         prompt_inputs = self.tokenizer(prompt_text, return_tensors="pt")
         prompt_len = prompt_inputs.input_ids.shape[1]
 
