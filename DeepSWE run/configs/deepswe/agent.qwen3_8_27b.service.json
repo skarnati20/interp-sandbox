@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "role": "assistant",
+  "model": "Qwen/Qwen3.8-27B",
+  "model_revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0",
+  "tokenizer": "Qwen/Qwen3.8-27B",
+  "tokenizer_revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0",
+  "tool_parser_family": "qwen3_5_xml",
+  "context_limit": 32768,
+  "max_new_tokens": 4096,
+  "layer_ids": [32],
+  "anchors": ["pre_gen", "post_gen"],
+  "chat_template_kwargs": {"enable_thinking": false, "preserve_thinking": true},
+  "account": "Forecasting Long-Horizon Agents",
+  "expected_runpod_pod_id": "REPLACE_WITH_MANUALLY_VERIFIED_RUNPOD_POD_ID",
+  "api_key_env": "DEEPSWE_MODEL_API_KEY",
+  "artifact_key_env": "DEEPSWE_ARTIFACT_KEY"
+}

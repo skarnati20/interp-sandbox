@@ -1,0 +1,472 @@
+{
+  "schema_version": 1,
+  "benchmark": "deepswe",
+  "selection_seed": 42,
+  "policy": "sample forty of the fifty unused eligible identities once; retain the complement for the later batch",
+  "parent_plan_sha256": "ea6aa605b0cf275ee055099918e3e0d1b29725ac43172341bb7253fa570f8c09",
+  "first_batch_plan_sha256": "9220a0c40ee5ba01cc8d4c2908d850fb0a3e68f5214245457d57b86767972039",
+  "final_plan_sha256": "08a3efc485fa1e93ed7a174c97c5355de7302d1aaa5904670b7a061c77304ad4",
+  "existing_train": [
+    {
+      "task_id": "adaptix-name-mapping-aliases",
+      "task_number": 4
+    },
+    {
+      "task_id": "arcane-drift-detection-baselines",
+      "task_number": 8
+    },
+    {
+      "task_id": "bandit-structured-nosec-directives",
+      "task_number": 13
+    },
+    {
+      "task_id": "cliffy-config-file-parsing",
+      "task_number": 18
+    },
+    {
+      "task_id": "csstree-shorthand-expansion-compression",
+      "task_number": 19
+    },
+    {
+      "task_id": "dasel-html-document-format",
+      "task_number": 20
+    },
+    {
+      "task_id": "dateutil-rfc5545-timezone-interop",
+      "task_number": 21
+    },
+    {
+      "task_id": "dynamodb-toolbox-conditional-attribute-requirements",
+      "task_number": 23
+    },
+    {
+      "task_id": "dynamodb-toolbox-lazy-recursive-schemas",
+      "task_number": 24
+    },
+    {
+      "task_id": "geo-shapeindex-serialization",
+      "task_number": 32
+    },
+    {
+      "task_id": "go-critic-doc-link-checker",
+      "task_number": 33
+    },
+    {
+      "task_id": "go-git-worktree-merge-conflicts",
+      "task_number": 35
+    },
+    {
+      "task_id": "gql-incremental-graphql-delivery",
+      "task_number": 37
+    },
+    {
+      "task_id": "happy-dom-deterministic-intersectionobserver",
+      "task_number": 39
+    },
+    {
+      "task_id": "httpx-deterministic-cookie-store",
+      "task_number": 42
+    },
+    {
+      "task_id": "ipython-session-bundle-replay",
+      "task_number": 47
+    },
+    {
+      "task_id": "katex-multicolumn-array-spans",
+      "task_number": 48
+    },
+    {
+      "task_id": "kcp-go-multiplexed-kcp-streams",
+      "task_number": 49
+    },
+    {
+      "task_id": "kombu-single-active-consumer-priority",
+      "task_number": 52
+    },
+    {
+      "task_id": "koota-deferred-mutation-buffer",
+      "task_number": 55
+    },
+    {
+      "task_id": "koota-pair-relation-tracking",
+      "task_number": 57
+    },
+    {
+      "task_id": "koota-query-predicates",
+      "task_number": 58
+    },
+    {
+      "task_id": "mashumaro-flattened-dataclass-fields",
+      "task_number": 61
+    },
+    {
+      "task_id": "onedump-dump-encryption-pipeline",
+      "task_number": 71
+    },
+    {
+      "task_id": "opa-template-string-reconstruction",
+      "task_number": 73
+    },
+    {
+      "task_id": "oxvg-structural-selector-preservation",
+      "task_number": 75
+    },
+    {
+      "task_id": "pebble-durability-wait-apis",
+      "task_number": 77
+    },
+    {
+      "task_id": "prometheus-transactional-reload-status",
+      "task_number": 79
+    },
+    {
+      "task_id": "python-statemachine-state-data-scoping",
+      "task_number": 83
+    },
+    {
+      "task_id": "scc-bounded-memory-spilling",
+      "task_number": 87
+    },
+    {
+      "task_id": "task-task-graph-export",
+      "task_number": 94
+    },
+    {
+      "task_id": "tengo-callable-instance-isolation",
+      "task_number": 95
+    },
+    {
+      "task_id": "tengo-destructuring-bindings",
+      "task_number": 96
+    },
+    {
+      "task_id": "testem-per-launcher-reports",
+      "task_number": 99
+    },
+    {
+      "task_id": "textual-kitty-key-phases",
+      "task_number": 100
+    },
+    {
+      "task_id": "textual-richlog-follow-state",
+      "task_number": 101
+    },
+    {
+      "task_id": "tomlkit-toml-table-converters",
+      "task_number": 102
+    },
+    {
+      "task_id": "updo-policy-alerting",
+      "task_number": 105
+    },
+    {
+      "task_id": "wasmi-trap-coredumps",
+      "task_number": 109
+    },
+    {
+      "task_id": "yaegi-go-embed-directives",
+      "task_number": 111
+    }
+  ],
+  "batch40": [
+    {
+      "task_id": "aiomonitor-task-snapshots-diff",
+      "task_number": 5
+    },
+    {
+      "task_id": "arktype-json-schema-refs-dependencies",
+      "task_number": 9
+    },
+    {
+      "task_id": "awilix-async-container-initialization",
+      "task_number": 10
+    },
+    {
+      "task_id": "bandit-incremental-cache-control",
+      "task_number": 11
+    },
+    {
+      "task_id": "drizzle-orm-window-function-builders",
+      "task_number": 22
+    },
+    {
+      "task_id": "effect-sse-httpapi-streaming",
+      "task_number": 25
+    },
+    {
+      "task_id": "eicrud-keyset-pagination-cursor",
+      "task_number": 26
+    },
+    {
+      "task_id": "etree-xml-diff-patch",
+      "task_number": 27
+    },
+    {
+      "task_id": "goreleaser-retry-publish-auditing",
+      "task_number": 36
+    },
+    {
+      "task_id": "helm-array-merge-strategies",
+      "task_number": 40
+    },
+    {
+      "task_id": "helm-unified-manifest-stream",
+      "task_number": 41
+    },
+    {
+      "task_id": "httpx-multipart-response-parsing",
+      "task_number": 43
+    },
+    {
+      "task_id": "httpx-streaming-json-iteration",
+      "task_number": 44
+    },
+    {
+      "task_id": "ink-grid-box-layout",
+      "task_number": 46
+    },
+    {
+      "task_id": "kea-atomic-signal-selectors",
+      "task_number": 50
+    },
+    {
+      "task_id": "kombu-virtual-queue-dead-lettering",
+      "task_number": 53
+    },
+    {
+      "task_id": "koota-composite-trait-aspects",
+      "task_number": 54
+    },
+    {
+      "task_id": "koota-entity-snapshot-rollback",
+      "task_number": 56
+    },
+    {
+      "task_id": "langchain-request-coalescing",
+      "task_number": 60
+    },
+    {
+      "task_id": "mobly-grouped-test-barriers",
+      "task_number": 64
+    },
+    {
+      "task_id": "narwhals-rolling-window-suite",
+      "task_number": 65
+    },
+    {
+      "task_id": "obsidian-linter-auto-table-of-contents",
+      "task_number": 67
+    },
+    {
+      "task_id": "obsidian-linter-scoped-ignore-markers",
+      "task_number": 69
+    },
+    {
+      "task_id": "ofetch-per-origin-circuit-breaker",
+      "task_number": 70
+    },
+    {
+      "task_id": "opa-rego-rule-profiling",
+      "task_number": 72
+    },
+    {
+      "task_id": "optique-conditional-option-dependencies",
+      "task_number": 74
+    },
+    {
+      "task_id": "participle-grammar-conflict-analysis",
+      "task_number": 76
+    },
+    {
+      "task_id": "pest-character-class-coalescing",
+      "task_number": 78
+    },
+    {
+      "task_id": "prometheus-typed-label-sorting",
+      "task_number": 80
+    },
+    {
+      "task_id": "pwntools-tube-multiplexing",
+      "task_number": 82
+    },
+    {
+      "task_id": "query-persist-restored-query-state",
+      "task_number": 84
+    },
+    {
+      "task_id": "returns-validated-error-accumulation",
+      "task_number": 86
+    },
+    {
+      "task_id": "scriggo-method-declarations",
+      "task_number": 88
+    },
+    {
+      "task_id": "skrub-duration-encoding",
+      "task_number": 89
+    },
+    {
+      "task_id": "sqlite-utils-safe-import-checkpoints",
+      "task_number": 92
+    },
+    {
+      "task_id": "superjson-error-stack-serialization",
+      "task_number": 93
+    },
+    {
+      "task_id": "true-myth-iterable-collection-combinators",
+      "task_number": 103
+    },
+    {
+      "task_id": "vulture-persistent-analysis-cache",
+      "task_number": 108
+    },
+    {
+      "task_id": "yjs-map-conflict-detection",
+      "task_number": 112
+    },
+    {
+      "task_id": "ytt-jsonpath-query-api",
+      "task_number": 113
+    }
+  ],
+  "later_batch10": [
+    {
+      "task_id": "bandit-interprocedural-taint-checks",
+      "task_number": 12
+    },
+    {
+      "task_id": "expr-try-catch-errors",
+      "task_number": 28
+    },
+    {
+      "task_id": "happy-dom-abort-pending-body-reads",
+      "task_number": 38
+    },
+    {
+      "task_id": "igel-persist-feature-schema",
+      "task_number": 45
+    },
+    {
+      "task_id": "kgateway-consistent-hash-policy",
+      "task_number": 51
+    },
+    {
+      "task_id": "kysely-window-grouping-helpers",
+      "task_number": 59
+    },
+    {
+      "task_id": "meriyah-explicit-resource-declarations",
+      "task_number": 62
+    },
+    {
+      "task_id": "mnamer-daemon-watch-lifecycle",
+      "task_number": 63
+    },
+    {
+      "task_id": "numba-stencil-boundary-modes",
+      "task_number": 66
+    },
+    {
+      "task_id": "termenv-preserve-ansi-resets",
+      "task_number": 97
+    }
+  ],
+  "test": [
+    {
+      "task_id": "anko-default-function-arguments",
+      "task_number": 6
+    },
+    {
+      "task_id": "anko-typed-variable-bindings",
+      "task_number": 7
+    },
+    {
+      "task_id": "boa-hierarchical-evaluation-cancellation",
+      "task_number": 14
+    },
+    {
+      "task_id": "cattrs-partial-structuring-recovery",
+      "task_number": 15
+    },
+    {
+      "task_id": "clack-async-autocomplete-options",
+      "task_number": 16
+    },
+    {
+      "task_id": "claude-code-by-agents-recursive-delegation",
+      "task_number": 17
+    },
+    {
+      "task_id": "fastapi-deprecation-response-headers",
+      "task_number": 29
+    },
+    {
+      "task_id": "fastapi-implicit-head-options",
+      "task_number": 30
+    },
+    {
+      "task_id": "fd-deterministic-multi-key-sorting",
+      "task_number": 31
+    },
+    {
+      "task_id": "go-genai-streamed-function-args",
+      "task_number": 34
+    },
+    {
+      "task_id": "obsidian-linter-link-format-conversion",
+      "task_number": 68
+    },
+    {
+      "task_id": "psd-tools-blend-range-api",
+      "task_number": 81
+    },
+    {
+      "task_id": "quill-shared-toolbar-focus",
+      "task_number": 85
+    },
+    {
+      "task_id": "sql-formatter-bigquery-pipe-formatting",
+      "task_number": 90
+    },
+    {
+      "task_id": "sqlfmt-create-table-ddl-formatting",
+      "task_number": 91
+    },
+    {
+      "task_id": "testem-bail-on-test-failure",
+      "task_number": 98
+    },
+    {
+      "task_id": "ts-pattern-match-each",
+      "task_number": 104
+    },
+    {
+      "task_id": "valibot-recursive-schema-composition",
+      "task_number": 106
+    },
+    {
+      "task_id": "vitest-duration-sharding",
+      "task_number": 107
+    },
+    {
+      "task_id": "wazero-multi-module-snapshots",
+      "task_number": 110
+    }
+  ],
+  "calibration": [
+    {
+      "task_id": "abs-module-cache-flags",
+      "task_number": 1
+    },
+    {
+      "task_id": "abs-stepped-slices",
+      "task_number": 2
+    },
+    {
+      "task_id": "actionlint-action-pinning-lint",
+      "task_number": 3
+    }
+  ],
+  "test_collected_now": false
+}

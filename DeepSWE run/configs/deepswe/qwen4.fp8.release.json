@@ -1,0 +1,248 @@
+{
+  "schema_version": 1,
+  "model": "Qwen/Qwen4-35B-A3B-FP8",
+  "revision": "4d35041fcd017a5608bd83bb65388757919d029c",
+  "context_limit": 1048576,
+  "transformers_version": "5.26.0",
+  "torch_version": "2.14.0",
+  "vllm_image": "vllm/vllm-openai@sha256:5db74326d369be645e368454e81e0fd46e5bc0b383996254838bd776ebcd88ae",
+  "vllm_build_commit": "f247de72ba79b767ef778ec3b8ae042f77f56c13",
+  "files": {
+    "config.json": {
+      "sha256": "fd8c8182b75563f52bec557fabaa54b451dbb2a34ae80e2d641cf1c3ea51e70f",
+      "bytes": 62190
+    },
+    "generation_config.json": {
+      "sha256": "fd7aeda4b1c5c23c80381ab32a06bde66a1da9a0266a3ae75eff7395c83a09fc",
+      "bytes": 201
+    },
+    "tokenizer_config.json": {
+      "sha256": "905ca410d792e6ac350c8b3047f49ea51ab5e9a2e83f054226a68cf458112d15",
+      "bytes": 7334
+    },
+    "tokenization_qwen4.py": {
+      "sha256": "ce4252e2cbc736892abbb28b20270c3aa72246c42699367d926de1128e6eaa18",
+      "bytes": 14766
+    },
+    "encoding_qwen4.py": {
+      "sha256": "65b904c1196040fce39387469b9c94a80d005a031eef441fdcdc282f2ee50ad7",
+      "bytes": 32745
+    },
+    "tiktoken.model": {
+      "sha256": "8dde380a6405e935f5de16a99eb61c824f3f814dd1ed298784c72babb7a03cdd",
+      "bytes": 4579414
+    },
+    "model.safetensors.index.json": {
+      "sha256": "2b2c439ee21216b63d9fb49fe214c37f527077f4b40454a34c6e87ced12c0d28",
+      "bytes": 7340981
+    },
+    "processing_qwen4.py": {
+      "sha256": "8dc71255f89c3011b1b5ff58fc273b924c758a7cc08b80655a319d41b582bef8",
+      "bytes": 31336
+    },
+    "processor_config.json": {
+      "sha256": "7d9a7834fe6f1b1510142f99002d51cef1654761976925642f08997b4dc276af",
+      "bytes": 132
+    },
+    "preprocessor_config.json": {
+      "sha256": "87f21cf5bc2c54d3932ae6f9c1a7a7bae4fa08f622a78b92242ff291f1aaad3b",
+      "bytes": 476
+    },
+    "video_preprocessor_config.json": {
+      "sha256": "c84e9c5e79d3d05b7cdd19362a03d9b41cc1cc1af4c41b7ddabe399c1628a85a",
+      "bytes": 471
+    },
+    "qwen4_detector.py": {
+      "sha256": "c2d6667ed07497bda43030ad7e5b971d5248dd36a1e95f85fa2d80c8f42c3e05",
+      "bytes": 7781
+    }
+  },
+  "weights": {
+    "model-00001-of-00033.safetensors": {
+      "sha256": "590b39795890b183ec2611a98426cb940769ab4ed0ec99d37c1483dc93250554",
+      "bytes": 1920045114
+    },
+    "model-00002-of-00033.safetensors": {
+      "sha256": "1b259768572b67f4d552398fd02d9392c6b97541473bcac720cdfd80357d8a0d",
+      "bytes": 1920044992
+    },
+    "model-00003-of-00033.safetensors": {
+      "sha256": "7232efe5ad1b509f5395b4161fb53de238432e35c72b0e97ff441ccac0840053",
+      "bytes": 1920044992
+    },
+    "model-00004-of-00033.safetensors": {
+      "sha256": "4edb8b804706f1c2c079846688cdeb317cbd71517e5f66626a48f4e31899f3ca",
+      "bytes": 1920044992
+    },
+    "model-00005-of-00033.safetensors": {
+      "sha256": "2f7cf2fbc45bb3a070e7a1fe06d351485a2ce24078a211986a6af3b68989aa1b",
+      "bytes": 1920044992
+    },
+    "model-00006-of-00033.safetensors": {
+      "sha256": "65b02d642526b9c88498b226e6fe268ad28013e8885ed325847d1e49e758376d",
+      "bytes": 1920044992
+    },
+    "model-00007-of-00033.safetensors": {
+      "sha256": "14c77631d60cf2bbcf18de77ed508943194b52a5653a3f1777d02fce7002f95f",
+      "bytes": 1920044992
+    },
+    "model-00008-of-00033.safetensors": {
+      "sha256": "0c1f67f91b7427f3302d025fb83e82e06664c39dec09d894b2ac0014b78611a3",
+      "bytes": 1920044992
+    },
+    "model-00009-of-00033.safetensors": {
+      "sha256": "f4e6292823969e6255073f9d4512ee1b9730ccf5514c1bbafc4beab2f39dbba6",
+      "bytes": 1920045000
+    },
+    "model-00010-of-00033.safetensors": {
+      "sha256": "25bca5d4e2298594af8968bea60b4ca6031c2d7f97aafb47b41636114c349d8d",
+      "bytes": 1920045000
+    },
+    "model-00011-of-00033.safetensors": {
+      "sha256": "dcf8a4a0de7b8ec037346419730efa457c6c9af816e0e1b7793c3e2f3612e3f8",
+      "bytes": 1841239424
+    },
+    "model-00012-of-00033.safetensors": {
+      "sha256": "0fe1c383327a46b88fb6d5b575b625a9bf25de4186c2944186655846d6c4eef0",
+      "bytes": 1880020064
+    },
+    "model-00013-of-00033.safetensors": {
+      "sha256": "1ccd75d58b0acbbcd293bf880ff22cd9410a2af8ae8cd0c3d7e506f57b085d8c",
+      "bytes": 1611445048
+    },
+    "model-00014-of-00033.safetensors": {
+      "sha256": "7fedd361d91743099116970af1618aed011337eab391bc9ea4910cb3a485fee5",
+      "bytes": 1611445048
+    },
+    "model-00015-of-00033.safetensors": {
+      "sha256": "1f701e139138ea97f8d78224f15a4238906cc8bdff7a636cf98e41159eabe6cb",
+      "bytes": 1611445048
+    },
+    "model-00016-of-00033.safetensors": {
+      "sha256": "994f5895c63e83e04094fe0d1de00d1952c5d9fcf1ed6a0aa8e2456e54868027",
+      "bytes": 1611446584
+    },
+    "model-00017-of-00033.safetensors": {
+      "sha256": "e18e5f4039ec4a64fa876679544cddde10a9391a229a42c3f49b73f7e825d5cf",
+      "bytes": 1611513792
+    },
+    "model-00018-of-00033.safetensors": {
+      "sha256": "c8064280afc7f6f5db62a0b440fab295143bbb733206c70c0fdcc9ba03f34d25",
+      "bytes": 1611448120
+    },
+    "model-00019-of-00033.safetensors": {
+      "sha256": "2638b74dec33c509cc40747582221690321afc7a137ad73e23e6b603033745da",
+      "bytes": 1628225560
+    },
+    "model-00020-of-00033.safetensors": {
+      "sha256": "a7a852d73d7f667ec5dc8134e905aefc481bcaf37c59be99cc637cd76f5a1274",
+      "bytes": 1613611120
+    },
+    "model-00021-of-00033.safetensors": {
+      "sha256": "b274bbd769a5336ae1d0349429d559f5d3856359be3bded0ae24b6801f055fb2",
+      "bytes": 1615642608
+    },
+    "model-00022-of-00033.safetensors": {
+      "sha256": "4688193b50b7c161d9eec8c54517f7daa780efce5e55b6d91b2943bc430de7f4",
+      "bytes": 1611448120
+    },
+    "model-00023-of-00033.safetensors": {
+      "sha256": "c0b41f8fdcea2908d02fb919d16251b13c7a8cb8e9ed0b474a5ec5dcf855f596",
+      "bytes": 1611464648
+    },
+    "model-00024-of-00033.safetensors": {
+      "sha256": "0f751896eeb14d9a1d2b1d5e06d5bcff6286ac2dd9c42c6f19a53184c0d1b1ab",
+      "bytes": 1611448120
+    },
+    "model-00025-of-00033.safetensors": {
+      "sha256": "1fcc83952a05816836530bce4eb7157a4205b88bb6f98a115b2b92c5ace8c9b9",
+      "bytes": 1612496832
+    },
+    "model-00026-of-00033.safetensors": {
+      "sha256": "eea002917b42fc5943672758014f188b0367834ae89e05c25703580045292891",
+      "bytes": 1611448120
+    },
+    "model-00027-of-00033.safetensors": {
+      "sha256": "99c8abd88da7007b948b3f247c7376b1fb57caf6cb2c6a47ccb68589f5820180",
+      "bytes": 1682752024
+    },
+    "model-00028-of-00033.safetensors": {
+      "sha256": "90df3470c7652c5e9afd5a9b31df9dc249fd0d5e08314d50fde5f8bda69f81f5",
+      "bytes": 1613545432
+    },
+    "model-00029-of-00033.safetensors": {
+      "sha256": "fb4b395a1b844972323c5d23963643b5a014373f0ed5ebe0f958e6bfdd0900f5",
+      "bytes": 1611513808
+    },
+    "model-00030-of-00033.safetensors": {
+      "sha256": "056888b2ef57e7e69a7ca0af343189f766272c7984835fb486ba40edae4ffe92",
+      "bytes": 1611464648
+    },
+    "model-00031-of-00033.safetensors": {
+      "sha256": "6385e3652e9c88b27815a6691cbae6fec1050d811df4241acfd972b3f8a62b13",
+      "bytes": 2380878184
+    },
+    "model-00032-of-00033.safetensors": {
+      "sha256": "7ad456cde15e2595153a58985c5fc7adc7173f0d848b1b80d83d8cb65d4c82b7",
+      "bytes": 3983573400
+    },
+    "model-00033-of-00033.safetensors": {
+      "sha256": "bce1b59b7063c104c42f02f646120f041233cf26f05ecaf59ad9e7207a96cc4c",
+      "bytes": 1775814456
+    }
+  },
+  "fp8_kernel": {
+    "repo_id": "kernels-community/finegrained-fp8",
+    "revision": "3c8fcc86c0e42b7abe5bcf666d3a3afdce93a0e8",
+    "files": {
+      "build/torch-cuda/__init__.py": {
+        "sha256": "ce17d7a851e967594fbf4854c1a3a1247c66703ab641c13d47ef5c8157cb4c8e",
+        "bytes": 484
+      },
+      "build/torch-cuda/_ops.py": {
+        "sha256": "c61651f9c58bd8686c1001ad1dbc230dec58a3d36d55963f4a5882ad8f556bcd",
+        "bytes": 989
+      },
+      "build/torch-cuda/batched.py": {
+        "sha256": "a280e970fb43b7c266bb4eb02f5fada637f4a1e27ddb26b8bd6bba0e52243006",
+        "bytes": 21112
+      },
+      "build/torch-cuda/bayesian_autotuner.py": {
+        "sha256": "8c1518bf27e9107b13060165a6dd93b397a6cfe092332be37354f151f64a56b8",
+        "bytes": 14805
+      },
+      "build/torch-cuda/finegrained_fp8/__init__.py": {
+        "sha256": "0c560f96b857c188c4a8297ff27d1299619957c3459a5e433e132329fbfdf066",
+        "bytes": 1035
+      },
+      "build/torch-cuda/fused_batched.py": {
+        "sha256": "edc122f12b573b452a4e1df47739623bc5f6694a69398e1fbd8ce2f37a6bea1f",
+        "bytes": 30869
+      },
+      "build/torch-cuda/fused_grouped.py": {
+        "sha256": "fb1e3ca6efc086dfa83a5c12c53dff353f0d907c8ab78be076393943e6837dba",
+        "bytes": 47051
+      },
+      "build/torch-cuda/grouped.py": {
+        "sha256": "6dfefda1caee440c02b708836784b21223693af23e48360dc6582940737ba6d4",
+        "bytes": 25685
+      },
+      "build/torch-cuda/matmul.py": {
+        "sha256": "0f668b5d9e0e7db0675ea4518052b9320830f64f2468f2ecbcae7d0876336807",
+        "bytes": 27598
+      },
+      "build/torch-cuda/metadata.json": {
+        "sha256": "19d0e7fdba2a06b5fe6f40a0755f1a63651439e22e4d0e0703465837134f1b46",
+        "bytes": 959
+      },
+      "build/torch-cuda/metadata.json.sigstore": {
+        "sha256": "887eb9908098d140b6970b7f35a2eb0075b30931d1bb76905ca6e18d0c930a56",
+        "bytes": 10631
+      },
+      "build/torch-cuda/utils.py": {
+        "sha256": "0e2ba04de7434dfbcf324fb1843fa64d7fe42300fb65e5ede87df546c6f00e56",
+        "bytes": 33593
+      }
+    }
+  }
+}

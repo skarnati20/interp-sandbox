@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "profile": "qwen4_fp8",
+  "role": "assistant",
+  "model": "Qwen/Qwen4-35B-A3B-FP8",
+  "model_revision": "4d35041fcd017a5608bd83bb65388757919d029c",
+  "tokenizer": "Qwen/Qwen4-35B-A3B-FP8",
+  "tokenizer_revision": "4d35041fcd017a5608bd83bb65388757919d029c",
+  "quantization": "fp8",
+  "context_limit": 1048576,
+  "layer_ids": [
+    32
+  ],
+  "anchors": [
+    "pre_gen"
+  ],
+  "representation": "decoder-block-output-concatenated-residual-streams-v1",
+  "account": "Forecasting Long-Horizon Agents",
+  "expected_runpod_pod_id": "REPLACE_WITH_MANUALLY_VERIFIED_RUNPOD_POD_ID"
+}

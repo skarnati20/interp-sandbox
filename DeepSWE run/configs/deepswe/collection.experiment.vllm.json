@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "mode": "experiment",
+  "n_rollouts": 1,
+  "workers": 1,
+  "seed": 0,
+  "max_agent_turns": null,
+  "agent_timeout_seconds": 10800,
+  "verifier_timeout_seconds": 1800,
+  "command_timeout_seconds": 120,
+  "wall_clock_seconds": 18000,
+  "checkpoints": [1, 5, 10],
+  "outcome_policy": "natural_completion_only",
+  "activation_capture": "replay",
+  "min_train_tasks_per_class": 3,
+  "seed_schedule": "per_response_v1",
+  "model": {
+    "backend": "vllm",
+    "vllm_version": "0.23.0",
+    "base_url": "http://127.0.0.1:18002/v1",
+    "model": "Qwen/Qwen3.8-27B",
+    "model_revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0",
+    "api_key_env": "DEEPSWE_MODEL_API_KEY",
+    "expected_context_limit": 131072,
+    "max_tokens": 16384,
+    "stop_token_ids": [248046, 248044],
+    "timeout_seconds": 1200,
+    "temperature": 0.7,
+    "top_p": 1.0
+  }
+}

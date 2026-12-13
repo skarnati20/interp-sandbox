@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "mode": "experiment",
+  "n_rollouts": 1,
+  "workers": 1,
+  "seed": 0,
+  "max_agent_turns": null,
+  "agent_timeout_seconds": 10800,
+  "verifier_timeout_seconds": 1800,
+  "command_timeout_seconds": 120,
+  "wall_clock_seconds": 18000,
+  "checkpoints": [
+    1,
+    5,
+    10
+  ],
+  "outcome_policy": "natural_completion_only",
+  "activation_capture": "replay",
+  "min_train_tasks_per_class": 3,
+  "seed_schedule": "per_response_v1",
+  "model": {
+    "backend": "vllm",
+    "vllm_version": "container-pinned",
+    "base_url": "http://127.0.0.1:18002/v1",
+    "model": "Qwen/Qwen4-35B-A3B-FP8",
+    "model_revision": "4d35041fcd017a5608bd83bb65388757919d029c",
+    "api_key_env": "DEEPSWE_MODEL_API_KEY",
+    "expected_context_limit": 1048576,
+    "max_tokens": 1048575,
+    "stop_token_ids": [
+      248046,
+      248044
+    ],
+    "timeout_seconds": 1200,
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "profile": "qwen4_fp8",
+    "vllm_image": "vllm/vllm-openai@sha256:5db74326d369be645e368454e81e0fd46e5bc0b383996254838bd776ebcd88ae",
+    "quantization": "fp8",
+    "tokenizer_mode": "qwen4",
+    "kv_cache_dtype": "bfloat16",
+    "completion_budget": "remaining_context",
+    "top_k": 20,
+    "chat_template_kwargs": {
+      "reasoning_effort": "high",
+      "preserve_thinking": true
+    },
+    "runtime_manifest": "artifacts/deepswe/qwen4-runtime.json"
+  }
+}

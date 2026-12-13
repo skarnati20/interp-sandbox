@@ -1,0 +1,9 @@
+.venv*/
+__pycache__/
+*.pyc
+artifacts/
+analysis/**/dataset.npz
+analysis/**/expected-oof.npz
+analysis/**/metadata.json
+analysis/**/*progress.json
+*.bf16

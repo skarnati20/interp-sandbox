@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "layers": [8, 20, 32, 39],
+  "poolings": ["last_token", "last_32_mean"],
+  "checkpoints": [1, 5, 10],
+  "primary_checkpoint": 5,
+  "c_grid": [1e-8, 1e-6, 1e-4, 0.01, 1.0, 100.0, 10000.0],
+  "inner_folds": 3,
+  "inner_seed": 1000,
+  "reference_rtol": 0.001,
+  "reference_atol": 0.001
+}

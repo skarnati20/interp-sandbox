@@ -1,0 +1,7 @@
+# Optional CUDA kernels for the existing PyTorch 2.8.0+cu128 environment.
+# Tested with provider Torch 2.8.0+cu128 / Triton 3.4.0. FLA 0.6 needs newer Gluon APIs.
+einops==0.8.2
+ninja==1.13.2
+fla-core==0.5.0
+flash-linear-attention==0.5.0
+causal-conv1d==1.7.0

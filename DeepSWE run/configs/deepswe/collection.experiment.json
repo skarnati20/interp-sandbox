@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "mode": "experiment",
+  "n_rollouts": 1,
+  "workers": 1,
+  "seed": 0,
+  "max_agent_turns": null,
+  "agent_timeout_seconds": 10800,
+  "verifier_timeout_seconds": 1800,
+  "command_timeout_seconds": 120,
+  "wall_clock_seconds": 18000,
+  "checkpoints": [1, 5, 10, 25, 50, 75],
+  "outcome_policy": "native_verifier",
+  "activation_capture": "checkpoints",
+  "seed_schedule": "per_response_v1",
+  "model": {
+    "base_url": "http://127.0.0.1:8000/v1",
+    "model": "Qwen/Qwen3.8-27B",
+    "model_revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0",
+    "api_key_env": "DEEPSWE_MODEL_API_KEY",
+    "artifact_key_env": "DEEPSWE_ARTIFACT_KEY",
+    "expected_context_limit": 32768,
+    "max_tokens": 4096,
+    "timeout_seconds": 1200,
+    "artifact_timeout_seconds": 120,
+    "temperature": 0.7,
+    "top_p": 1.0
+  }
+}

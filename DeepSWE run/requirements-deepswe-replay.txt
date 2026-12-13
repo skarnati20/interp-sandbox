@@ -1,0 +1,17 @@
+# Install after optimized inference setup with --no-deps.
+# The inference environment retains Transformers 5.22.2 and provider Torch.
+# These pins supply the collection loader and activation shard writer.
+httpx==0.28.1
+certifi==2026.4.22
+httpcore==1.0.9
+sniffio==1.3.1
+pandas==3.0.2
+pyarrow==24.0.0
+python-dateutil==2.9.0.post0
+six==1.17.0
+joblib==1.6.0
+cloudpickle==3.1.2
+narwhals==2.28.0
+scikit-learn==1.9.1
+scipy==1.18.1
+threadpoolctl==3.8.0
