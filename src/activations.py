@@ -231,7 +231,12 @@ class ActivationExtractor:
         loaders = [cls for cls in (AutoModelForCausalLM, AutoModelForImageTextToText) if cls is not None]
         last_err: Optional[Exception] = None
         for loader in loaders:
-            for extra in ({"attn_implementation": "sdpa"}, {}):
+            for extra in (
+                {"attn_implementation": "sdpa", "use_kernels": False},
+                {"use_kernels": False},
+                {"attn_implementation": "sdpa"},
+                {},
+            ):
                 try:
                     return loader.from_pretrained(model, **extra, **model_kwargs)
                 except (ValueError, KeyError) as e:
