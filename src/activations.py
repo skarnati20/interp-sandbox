@@ -6,6 +6,11 @@ from typing import Optional
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+try:
+    from transformers import AutoModelForImageTextToText
+except ImportError:
+    AutoModelForImageTextToText = None
+
 
 @dataclass
 class ExtractionResult:
@@ -15,9 +20,10 @@ class ExtractionResult:
     first-token, mean-pooled, and thought-boundary representations.
     """
     completion_text: str
-    hidden_states: torch.Tensor  # Shape: [num_layers, total_seq_len, hidden_dim] (float16)
+    hidden_states: Optional[torch.Tensor]  # Shape: [num_layers, total_seq_len, hidden_dim] (float16)
     prompt_tokens: int
     completion_tokens: int
+    anchor_states: Optional[dict[str, torch.Tensor]] = None  # anchor -> [num_layers, hidden_dim]
 
     @property
     def total_tokens(self) -> int:
@@ -41,6 +47,15 @@ class ExtractionResult:
         Resolves a named anchor or integer offset to a [num_layers, hidden_dim] state tensor.
         """
         norm_anchor = anchor.strip().lower()
+
+        if self.anchor_states is not None and norm_anchor in self.anchor_states:
+            return self.anchor_states[norm_anchor]
+
+        if self.hidden_states is None:
+            raise ValueError(
+                f"Anchor '{anchor}' was not captured during hook extraction "
+                f"(available: {list(self.anchor_states) if self.anchor_states else []})."
+            )
 
         match norm_anchor:
             case "pre_gen":
@@ -125,6 +140,58 @@ class ExtractionResult:
         return state
 
 
+def slice_anchor_1d(
+    seq_state: torch.Tensor,  # [seq_len, hidden_dim]
+    anchor: str,
+    prompt_len: int,
+    completion_len: int,
+    completion_text: str,
+) -> torch.Tensor:
+    """Extract a single [hidden_dim] float16 CPU vector for `anchor` from one layer's sequence."""
+    norm = anchor.strip().lower()
+    seq_len = seq_state.shape[0]
+
+    if norm == "pre_gen":
+        vec = seq_state[min(max(0, prompt_len - 1), seq_len - 1)]
+    elif norm == "post_gen":
+        vec = seq_state[-1]
+    elif norm == "first_gen":
+        idx = prompt_len if completion_len > 0 else max(0, prompt_len - 1)
+        vec = seq_state[min(idx, seq_len - 1)]
+    elif norm == "mean_gen":
+        if completion_len > 0 and prompt_len < seq_len:
+            vec = seq_state[prompt_len:].float().mean(dim=0)
+        else:
+            vec = seq_state[min(max(0, prompt_len - 1), seq_len - 1)]
+    elif norm == "mean_prompt":
+        vec = seq_state[: max(1, min(prompt_len, seq_len))].float().mean(dim=0)
+    elif norm == "mean_all":
+        vec = seq_state.float().mean(dim=0)
+    elif norm == "thought_end":
+        match = re.search(
+            r"(?:think:?.*?\n|thought:?.*?\n|Action:\s*)",
+            completion_text,
+            re.DOTALL | re.IGNORECASE,
+        )
+        if match and completion_len > 1:
+            ratio = min(1.0, max(0.0, match.end() / max(1, len(completion_text))))
+            gen_idx = int(round(ratio * (completion_len - 1)))
+            token_idx = min(prompt_len + gen_idx, seq_len - 1)
+            vec = seq_state[token_idx]
+        else:
+            vec = seq_state[-1]
+    else:
+        try:
+            vec = seq_state[int(norm)]
+        except ValueError:
+            raise ValueError(
+                f"Unsupported anchor '{anchor}'. Supported named anchors: {ExtractionResult.supported_anchors()} "
+                f"or relative integer index strings (e.g. '-1', '0')."
+            )
+
+    return vec.detach().to(device="cpu", dtype=torch.float16).clone()
+
+
 class ActivationExtractor:
     def __init__(
         self,
@@ -139,7 +206,10 @@ class ActivationExtractor:
         self.max_seq_len = max_seq_len
         self.max_new_tokens = max_new_tokens
         self.enable_thinking = enable_thinking
-        self.tokenizer = AutoTokenizer.from_pretrained(model)
+        try:
+            self.tokenizer = AutoTokenizer.from_pretrained(model)
+        except Exception:
+            self.tokenizer = AutoTokenizer.from_pretrained(model, trust_remote_code=True)
         if self.tokenizer.pad_token_id is None and self.tokenizer.eos_token_id is not None:
             self.tokenizer.pad_token_id = self.tokenizer.eos_token_id
 
@@ -147,21 +217,43 @@ class ActivationExtractor:
             "device_map": "auto" if device == "cuda" else None,
             "torch_dtype": torch_dtype,
         }
-        try:
-            self.model = AutoModelForCausalLM.from_pretrained(
-                model,
-                attn_implementation="sdpa",
-                **model_kwargs,
-            )
-        except Exception:
-            self.model = AutoModelForCausalLM.from_pretrained(
-                model,
-                **model_kwargs,
-            )
+        self.model = self.load_model(model, model_kwargs)
 
         if device != "cuda":
             self.model.to(self.device)
+        else:
+            # With device_map="auto", place inputs on the embedding layer's device
+            self.device = self.model.get_input_embeddings().weight.device
         self.model.eval()
+
+    @staticmethod
+    def load_model(model: str, model_kwargs: dict):
+        loaders = [cls for cls in (AutoModelForCausalLM, AutoModelForImageTextToText) if cls is not None]
+        last_err: Optional[Exception] = None
+        for loader in loaders:
+            for extra in ({"attn_implementation": "sdpa"}, {}):
+                try:
+                    return loader.from_pretrained(model, **extra, **model_kwargs)
+                except (ValueError, KeyError) as e:
+                    # Unrecognized model_type for this Auto class -> try next loader
+                    last_err = e
+                    break
+                except Exception as e:
+                    last_err = e
+        assert last_err is not None
+        raise last_err
+
+    def get_backbone_and_layers(self):
+        """Locate the text backbone and its decoder block list for hook-based extraction."""
+        backbone = getattr(getattr(self.model, "model", None), "language_model", None)
+        if backbone is None:
+            backbone = getattr(self.model, "model", None) or getattr(self.model, "transformer", None)
+        if backbone is None:
+            return None, None
+        layers = getattr(backbone, "layers", None) or getattr(backbone, "h", None)
+        if layers is None:
+            return None, None
+        return backbone, layers
 
     def _format_prompt(self, messages: list[dict]) -> str:
         kwargs = {"tokenize": False, "add_generation_prompt": True}
@@ -246,6 +338,7 @@ class ActivationExtractor:
         completion_text: str,
         layer_ids: Optional[list[int]] = None,
         max_seq_len: Optional[int] = None,
+        anchors: Optional[list[str]] = None,
     ) -> ExtractionResult:
         """
         Executes a single forward pass over pre-existing messages and completion (teacher-forcing),
@@ -274,14 +367,79 @@ class ActivationExtractor:
         full_input_ids = full_input_ids.to(self.device)
         attention_mask = torch.ones_like(full_input_ids).to(self.device)
 
+        backbone, blocks = self.get_backbone_and_layers()
+        if backbone is not None and blocks is not None:
+            num_layers = len(blocks)
+            if layer_ids:
+                target_layers = [min(max(0, l), num_layers - 1) for l in layer_ids]
+            else:
+                target_layers = list(range(num_layers))
+
+            unique_layers = sorted(set(target_layers))
+            norm_anchors = [a.strip().lower() for a in anchors] if anchors else None
+            captured: dict[int, dict[str, torch.Tensor] | torch.Tensor] = {}
+            hooks = []
+
+            def make_hook(layer_idx: int):
+                def hook(module, inputs, output):
+                    seq = output[0] if isinstance(output, tuple) else output
+                    seq_2d = seq[0]  # [seq_len, hidden_dim]
+                    if norm_anchors is not None:
+                        captured[layer_idx] = {
+                            a: slice_anchor_1d(seq_2d, a, prompt_len, completion_len, completion_text)
+                            for a in norm_anchors
+                        }
+                    else:
+                        captured[layer_idx] = seq_2d.detach().to(device="cpu", dtype=torch.float16).clone()
+                return hook
+
+            try:
+                for l_idx in unique_layers:
+                    hooks.append(blocks[l_idx].register_forward_hook(make_hook(l_idx)))
+                backbone_out = backbone(
+                    input_ids=full_input_ids,
+                    attention_mask=attention_mask,
+                    use_cache=False,
+                    output_hidden_states=False,
+                )
+                del backbone_out
+            finally:
+                for h in hooks:
+                    h.remove()
+
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+
+            if norm_anchors is not None:
+                anchor_states = {
+                    a: torch.stack([captured[l][a] for l in target_layers], dim=0)
+                    for a in norm_anchors
+                }
+                return ExtractionResult(
+                    completion_text=completion_text,
+                    hidden_states=None,
+                    prompt_tokens=prompt_len,
+                    completion_tokens=completion_len,
+                    anchor_states=anchor_states,
+                )
+
+            full_hidden_states = torch.stack([captured[l] for l in target_layers], dim=0)
+            return ExtractionResult(
+                completion_text=completion_text,
+                hidden_states=full_hidden_states,
+                prompt_tokens=prompt_len,
+                completion_tokens=completion_len,
+            )
+
         out = self.model(
             input_ids=full_input_ids,
             attention_mask=attention_mask,
+            use_cache=False,
             output_hidden_states=True,
         )
 
         num_layers = len(out.hidden_states) - 1
-        if layer_ids is not None:
+        if layer_ids:
             target_indices = [min(max(0, l + 1), num_layers) for l in layer_ids]
         else:
             target_indices = list(range(1, num_layers + 1))

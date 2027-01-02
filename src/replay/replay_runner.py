@@ -78,11 +78,12 @@ class ReplayRunner:
                 prompt_messages = chat_messages
                 recorded_action = turn.action_text or ""
 
-            # Extract residual-stream activations via teacher-forcing (only requested layers)
+            # Extract residual-stream activations via teacher-forcing (only requested layers & anchors)
             result: ExtractionResult = self.extractor.step_forward_completion(
                 prompt_messages,
                 completion_text=recorded_action,
                 layer_ids=self.layer_ids,
+                anchors=self.anchors,
             )
 
             if self.verbose:
