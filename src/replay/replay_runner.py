@@ -56,7 +56,11 @@ class ReplayRunner:
         max_steps: Optional[int] = None,
         task_idx: Optional[int] = None,
         episode_id: Optional[str] = None,
+        step_stride: int = 1,
     ) -> dict:
+        if step_stride < 1:
+            raise ValueError(f"step_stride must be >= 1, got {step_stride}")
+
         t_idx = task_idx if task_idx is not None else trajectory.metadata.get("task_idx", 0)
         episode_id = episode_id or f"{trajectory.task_id}_{uuid.uuid4().hex[:6]}"
 
@@ -69,6 +73,9 @@ class ReplayRunner:
         success_int = trajectory.is_success
 
         for step_idx, turn in enumerate(turns):
+            if step_stride > 1 and step_idx % step_stride != 0:
+                continue
+
             chat_messages = turn.to_chat_messages()
 
             if chat_messages and chat_messages[-1]["role"] == "assistant":
@@ -141,7 +148,11 @@ class ReplayRunner:
         self,
         max_trajectories: Optional[int] = None,
         max_steps: Optional[int] = None,
+        step_stride: int = 1,
     ) -> list[dict]:
+        if step_stride < 1:
+            raise ValueError(f"step_stride must be >= 1, got {step_stride}")
+
         trajectories = self.get_trajectories(limit=max_trajectories)
         results = []
         summary_path = self.output_dir / "run_summary.parquet"
@@ -161,6 +172,7 @@ class ReplayRunner:
                 trajectory=traj,
                 max_steps=max_steps,
                 task_idx=task_idx,
+                step_stride=step_stride,
             )
             results.append(result)
             status = "SUCCESS" if result["is_success"] else "FAILED"
